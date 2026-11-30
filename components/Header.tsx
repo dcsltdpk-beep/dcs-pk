@@ -155,19 +155,69 @@ export default function Header({
     };
   }, []);
 
-  // Prevent background scrolling when mobile drawer is open
+  // Measure header height for dynamic positioning of fixed mobile drawer
+  useEffect(() => {
+    const updateHeaderHeight = () => {
+      if (headerRef.current) {
+        const h = headerRef.current.offsetHeight;
+        if (h > 0) {
+          document.documentElement.style.setProperty('--dcs-header-h', `${h}px`);
+        }
+      }
+    };
+    updateHeaderHeight();
+    window.addEventListener('resize', updateHeaderHeight, { passive: true });
+    return () => window.removeEventListener('resize', updateHeaderHeight);
+  }, []);
+
+  // Prevent background scrolling and lock viewport when mobile drawer is open
   useEffect(() => {
     if (mobileOpen) {
+      document.documentElement.classList.add('mobile-menu-open');
+      document.body.classList.add('mobile-menu-open');
+      document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
-      document.body.style.touchAction = 'none';
+
+      // Keep header height property updated
+      if (headerRef.current) {
+        const h = headerRef.current.offsetHeight;
+        if (h > 0) {
+          document.documentElement.style.setProperty('--dcs-header-h', `${h}px`);
+        }
+      }
+
+      // Prevent background touch scrolling on iOS & mobile Chrome
+      const handleTouchMove = (e: TouchEvent) => {
+        const target = e.target as HTMLElement | null;
+        if (!target || !target.closest('.dcs-drawer')) {
+          e.preventDefault();
+        }
+      };
+
+      // Automatically close drawer if user expands window above mobile/tablet breakpoint
+      const handleResize = () => {
+        if (window.innerWidth > 1080) {
+          setMobileOpen(false);
+        }
+      };
+
+      document.addEventListener('touchmove', handleTouchMove, { passive: false });
+      window.addEventListener('resize', handleResize);
+
+      return () => {
+        document.documentElement.classList.remove('mobile-menu-open');
+        document.body.classList.remove('mobile-menu-open');
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+        document.removeEventListener('touchmove', handleTouchMove);
+        window.removeEventListener('resize', handleResize);
+      };
     } else {
+      document.documentElement.classList.remove('mobile-menu-open');
+      document.body.classList.remove('mobile-menu-open');
+      document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
-      document.body.style.touchAction = '';
     }
-    return () => {
-      document.body.style.overflow = '';
-      document.body.style.touchAction = '';
-    };
   }, [mobileOpen]);
 
   // Helper to move sliding pill indicator
@@ -947,6 +997,13 @@ export default function Header({
             <i />
           </button>
         </div>
+
+        {/* Mobile Drawer Backdrop */}
+        <div
+          className={`dcs-drawer-backdrop ${mobileOpen ? 'active' : ''}`}
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
 
         {/* Mobile Drawer */}
         <nav className="dcs-drawer" aria-label="Mobile">
