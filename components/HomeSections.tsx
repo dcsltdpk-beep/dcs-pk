@@ -184,7 +184,8 @@ export function HomeWhoWeAre({ settings = {} }: HomeWhoWeAreProps) {
           >
             {isPlayingVideo ? (
               <iframe
-                src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
+                // src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`}
+                src={`https://res.cloudinary.com/qxy9cpgl/video/upload/v1796042672/1st_Export.mp4`}
                 title="Dream Cyber Security corporate video"
                 allow="autoplay; encrypted-media; fullscreen"
                 allowFullScreen
@@ -403,14 +404,14 @@ export function HomeLowerSections({
   const displayPosts =
     posts && posts.length > 0
       ? posts.slice(0, 2).map((p: any) => ({
-          category: p.category || 'Threat Advisory',
-          title: p.title,
-          summary:
-            p.excerpt ||
-            p.meta_description ||
-            'The critical controls and organisational hygiene that defend against modern cyber threats.',
-          href: p.slug ? `/blog/${p.slug}` : '/blog',
-        }))
+        category: p.category || 'Threat Advisory',
+        title: p.title,
+        summary:
+          p.excerpt ||
+          p.meta_description ||
+          'The critical controls and organisational hygiene that defend against modern cyber threats.',
+        href: p.slug ? `/blog/${p.slug}` : '/blog',
+      }))
       : fallbackPosts;
 
   return (
