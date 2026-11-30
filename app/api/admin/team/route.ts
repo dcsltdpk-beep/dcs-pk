@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { requireApiPermission } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import { Team } from '@/lib/models/Team';
+import { invalidateDataCache } from '@/lib/data';
 
 function slugify(text: string): string {
   return (text || '')
@@ -40,9 +42,9 @@ export async function POST(req: Request) {
     data.slug = slugify(data.slug);
   }
 
+  let result;
   if (data._id) {
-    const updated = await Team.findByIdAndUpdate(data._id, data, { new: true });
-    return NextResponse.json(updated);
+    result = await Team.findByIdAndUpdate(data._id, data, { new: true });
   } else {
     delete data._id;
     // Ensure slug uniqueness by appending a suffix if needed
@@ -53,9 +55,19 @@ export async function POST(req: Request) {
       slug = `${data.slug}-${attempt}`;
     }
     data.slug = slug;
-    const created = await Team.create(data);
-    return NextResponse.json(created);
+    result = await Team.create(data);
   }
+
+  try {
+    invalidateDataCache('team');
+    revalidatePath('/', 'layout');
+    revalidatePath('/team');
+    if (data.slug) revalidatePath(`/team/${data.slug}`);
+  } catch (err) {
+    console.warn('Revalidation error:', err);
+  }
+
+  return NextResponse.json(result);
 }
 
 export async function DELETE(req: Request) {
@@ -65,6 +77,16 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = searchParams.get('id');
   await connectDB();
-  await Team.findByIdAndDelete(id);
+  const teamMember = await Team.findByIdAndDelete(id);
+
+  try {
+    invalidateDataCache('team');
+    revalidatePath('/', 'layout');
+    revalidatePath('/team');
+    if (teamMember?.slug) revalidatePath(`/team/${teamMember.slug}`);
+  } catch (err) {
+    console.warn('Revalidation error:', err);
+  }
+
   return NextResponse.json({ success: true });
 }

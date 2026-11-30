@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { requireApiPermission } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import { Course } from '@/lib/models/Course';
+import { invalidateDataCache } from '@/lib/data';
 
 export async function GET() {
   const auth = await requireApiPermission('courses', 'view');
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
 
   // Automatically synchronize changes across desktop navbar, mobile navbar, and courses page
   try {
+    invalidateDataCache('course');
     revalidatePath('/', 'layout');
     revalidatePath('/courses');
     if (data.slug) {
@@ -58,6 +60,7 @@ export async function DELETE(req: Request) {
 
   // Automatically synchronize deletions across all menus and pages
   try {
+    invalidateDataCache('course');
     revalidatePath('/', 'layout');
     revalidatePath('/courses');
     if (course?.slug) {

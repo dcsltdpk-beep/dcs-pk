@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Mail, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaWhatsapp } from 'react-icons/fa6';
 import FloatingActions from './FloatingActions';
@@ -134,13 +135,14 @@ export default function Footer({
             {/* Column 1: Brand & Socials */}
             <div className="footer-col footer-col-brand">
               <Link href="/" className="footer-brand-header">
-                <img
+                <Image
                   src="/logo.png"
                   alt="Dream Cyber Security Pakistan"
                   className="footer-brand-logo-img"
                   width={42}
                   height={42}
                   style={{ objectFit: 'contain' }}
+                  loading="lazy"
                 />
                 <div className="footer-brand-text">
                   <span className="footer-brand-line1">DREAM CYBER</span>

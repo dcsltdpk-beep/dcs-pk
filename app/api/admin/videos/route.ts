@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { requireApiPermission } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import { Video } from '@/lib/models/Video';
+import { invalidateDataCache } from '@/lib/data';
 
 export async function GET() {
   const auth = await requireApiPermission('videos', 'view');
@@ -20,14 +22,23 @@ export async function POST(req: Request) {
 
   await connectDB();
 
+  let result;
   if (data._id) {
-    const updated = await Video.findByIdAndUpdate(data._id, data, { new: true });
-    return NextResponse.json(updated);
+    result = await Video.findByIdAndUpdate(data._id, data, { new: true });
   } else {
     delete data._id;
-    const created = await Video.create(data);
-    return NextResponse.json(created);
+    result = await Video.create(data);
   }
+
+  try {
+    invalidateDataCache('videos');
+    revalidatePath('/', 'layout');
+    revalidatePath('/videos');
+  } catch (err) {
+    console.warn('Revalidation error:', err);
+  }
+
+  return NextResponse.json(result);
 }
 
 export async function DELETE(req: Request) {
@@ -38,5 +49,14 @@ export async function DELETE(req: Request) {
   const id = searchParams.get('id');
   await connectDB();
   await Video.findByIdAndDelete(id);
+
+  try {
+    invalidateDataCache('videos');
+    revalidatePath('/', 'layout');
+    revalidatePath('/videos');
+  } catch (err) {
+    console.warn('Revalidation error:', err);
+  }
+
   return NextResponse.json({ success: true });
 }

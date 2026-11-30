@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { FaWhatsapp } from 'react-icons/fa6';
 import { Home, Shield, GraduationCap, Phone, LayoutGrid, X } from 'lucide-react';
@@ -435,11 +436,12 @@ export default function Header({
           aria-label={`${siteName} — Home`}
           onClick={() => setMobileOpen(false)}
         >
-          <img
+          <Image
             src="/logo.png"
-            alt={siteName}
+            alt={siteName || 'Dream Cyber Security'}
             width={42}
             height={42}
+            priority
           />
           <span>
             <b>DREAM CYBER SECURITY</b>

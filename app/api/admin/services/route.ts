@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { requireApiPermission } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import { Service } from '@/lib/models/Service';
+import { invalidateDataCache } from '@/lib/data';
 
 export async function GET() {
   const auth = await requireApiPermission('services', 'view');
@@ -24,14 +26,24 @@ export async function POST(req: Request) {
     data.slug = data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
   }
 
+  let result;
   if (data._id) {
-    const updated = await Service.findByIdAndUpdate(data._id, data, { new: true });
-    return NextResponse.json(updated);
+    result = await Service.findByIdAndUpdate(data._id, data, { new: true });
   } else {
     delete data._id;
-    const created = await Service.create(data);
-    return NextResponse.json(created);
+    result = await Service.create(data);
   }
+
+  try {
+    invalidateDataCache('service');
+    revalidatePath('/', 'layout');
+    revalidatePath('/services');
+    if (data.slug) revalidatePath(`/services/${data.slug}`);
+  } catch (err) {
+    console.warn('Revalidation error:', err);
+  }
+
+  return NextResponse.json(result);
 }
 
 export async function DELETE(req: Request) {
@@ -41,6 +53,16 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const id = searchParams.get('id');
   await connectDB();
-  await Service.findByIdAndDelete(id);
+  const service = await Service.findByIdAndDelete(id);
+
+  try {
+    invalidateDataCache('service');
+    revalidatePath('/', 'layout');
+    revalidatePath('/services');
+    if (service?.slug) revalidatePath(`/services/${service.slug}`);
+  } catch (err) {
+    console.warn('Revalidation error:', err);
+  }
+
   return NextResponse.json({ success: true });
 }

@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { connectDB } from './db';
 import { Setting } from './models/Setting';
 import { Service } from './models/Service';
@@ -9,6 +10,48 @@ import { Post } from './models/Post';
 import { Faq } from './models/Faq';
 import { LandingPage } from './models/LandingPage';
 import seedData from '@/database/seed-data.json';
+
+// In-memory TTL cache to eliminate remote MongoDB roundtrips across requests and route navigations
+interface CacheEntry<T> {
+  data: T;
+  expiresAt: number;
+}
+
+const globalDataCache: Map<string, CacheEntry<any>> =
+  (globalThis as any).__dcsDataCache || new Map<string, CacheEntry<any>>();
+(globalThis as any).__dcsDataCache = globalDataCache;
+
+const DEFAULT_TTL_MS = 60_000; // 60 seconds
+
+function getCached<T>(key: string): T | null {
+  const entry = globalDataCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    globalDataCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCached<T>(key: string, data: T, ttlMs: number = DEFAULT_TTL_MS): T {
+  globalDataCache.set(key, {
+    data,
+    expiresAt: Date.now() + ttlMs,
+  });
+  return data;
+}
+
+export function invalidateDataCache(keyPrefix?: string): void {
+  if (!keyPrefix) {
+    globalDataCache.clear();
+    return;
+  }
+  Array.from(globalDataCache.keys()).forEach((key) => {
+    if (key.startsWith(keyPrefix)) {
+      globalDataCache.delete(key);
+    }
+  });
+}
 
 // Helper to guarantee plain objects are passed across Server/Client boundary
 export function toPlain<T>(data: T): T {
@@ -32,7 +75,11 @@ export function toPlain<T>(data: T): T {
   );
 }
 
-export async function getSettings(): Promise<Record<string, string>> {
+export const getSettings = cache(async (): Promise<Record<string, string>> => {
+  const cacheKey = 'settings';
+  const cached = getCached<Record<string, string>>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
@@ -42,27 +89,37 @@ export async function getSettings(): Promise<Record<string, string>> {
         dbSettings.forEach((s) => {
           map[s.key_name] = s.key_value || '';
         });
-        return toPlain(map);
+        const plain = toPlain(map);
+        return setCached(cacheKey, plain);
       }
     }
   } catch (err) {
     console.warn('Using fallback settings:', err);
   }
-  return toPlain(seedData.settings as Record<string, string>);
-}
+  const fallback = toPlain(seedData.settings as Record<string, string>);
+  return setCached(cacheKey, fallback);
+});
 
-export async function getServices(): Promise<any[]> {
+export const getServices = cache(async (): Promise<any[]> => {
+  const cacheKey = 'services';
+  const cached = getCached<any[]>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
       const items = await Service.find({ status: 'active' }).sort({ order_num: 1 }).lean();
-      if (items && items.length > 0) return toPlain(items);
+      if (items && items.length > 0) {
+        const plain = toPlain(items);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn('Using fallback services');
   }
-  return toPlain(seedData.services);
-}
+  const fallback = toPlain(seedData.services);
+  return setCached(cacheKey, fallback);
+});
 
 const SERVICE_ALIASES: Record<string, string> = {
   'cybersecurity': 'cybersecurity-services',
@@ -95,8 +152,12 @@ const COURSE_ALIASES: Record<string, string> = {
   'computer-basics-office': 'computer-basics',
 };
 
-export async function getServiceBySlug(slug: string): Promise<any | null> {
+export const getServiceBySlug = cache(async (slug: string): Promise<any | null> => {
   const resolvedSlug = SERVICE_ALIASES[slug] || slug;
+  const cacheKey = `service:${resolvedSlug}`;
+  const cached = getCached<any | null>(cacheKey);
+  if (cached !== null && cached !== undefined) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
@@ -104,30 +165,46 @@ export async function getServiceBySlug(slug: string): Promise<any | null> {
         $or: [{ slug: resolvedSlug }, { slug }],
         status: 'active',
       }).lean();
-      if (item) return toPlain(item);
+      if (item) {
+        const plain = toPlain(item);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn(`Using fallback service for slug: ${slug}`);
   }
   const fallback = seedData.services.find((s) => s.slug === resolvedSlug || s.slug === slug) || null;
-  return toPlain(fallback);
-}
+  const plainFallback = toPlain(fallback);
+  return setCached(cacheKey, plainFallback);
+});
 
-export async function getCourses(): Promise<any[]> {
+export const getCourses = cache(async (): Promise<any[]> => {
+  const cacheKey = 'courses';
+  const cached = getCached<any[]>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
       const items = await Course.find({ status: 'active' }).sort({ order_num: 1 }).lean();
-      if (items && items.length > 0) return toPlain(items);
+      if (items && items.length > 0) {
+        const plain = toPlain(items);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn('Using fallback courses');
   }
-  return toPlain(seedData.courses.filter((c: any) => c.status === 'active'));
-}
+  const fallback = toPlain(seedData.courses.filter((c: any) => c.status === 'active'));
+  return setCached(cacheKey, fallback);
+});
 
-export async function getCourseBySlug(slug: string): Promise<any | null> {
+export const getCourseBySlug = cache(async (slug: string): Promise<any | null> => {
   const resolvedSlug = COURSE_ALIASES[slug] || slug;
+  const cacheKey = `course:${resolvedSlug}`;
+  const cached = getCached<any | null>(cacheKey);
+  if (cached !== null && cached !== undefined) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
@@ -135,8 +212,11 @@ export async function getCourseBySlug(slug: string): Promise<any | null> {
         $or: [{ slug: resolvedSlug }, { slug }],
       }).lean();
       if (item) {
-        if (item.status === 'inactive') return null; // Explicitly unpublished
-        return toPlain(item);
+        if (item.status === 'inactive') {
+          return setCached(cacheKey, null);
+        }
+        const plain = toPlain(item);
+        return setCached(cacheKey, plain);
       }
     }
   } catch (err) {
@@ -145,8 +225,9 @@ export async function getCourseBySlug(slug: string): Promise<any | null> {
   const fallback = seedData.courses.find(
     (c: any) => (c.slug === resolvedSlug || c.slug === slug) && c.status === 'active'
   ) || null;
-  return toPlain(fallback);
-}
+  const plainFallback = toPlain(fallback);
+  return setCached(cacheKey, plainFallback);
+});
 
 export function slugifyName(text: string): string {
   return (text || '')
@@ -156,33 +237,43 @@ export function slugifyName(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export async function getTeam(): Promise<any[]> {
+export const getTeam = cache(async (): Promise<any[]> => {
+  const cacheKey = 'team';
+  const cached = getCached<any[]>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
       const items = await Team.find({}).sort({ order_num: 1 }).lean();
       if (items && items.length > 0) {
-        return toPlain(
+        const plain = toPlain(
           items.map((m: any) => ({
             ...m,
             slug: m.slug || slugifyName(m.name),
           }))
         );
+        return setCached(cacheKey, plain);
       }
     }
   } catch (err) {
     console.warn('Using fallback team');
   }
-  return toPlain(
+  const fallback = toPlain(
     (seedData.team as any[]).map((m: any) => ({
       ...m,
       slug: m.slug || slugifyName(m.name),
     }))
   );
-}
+  return setCached(cacheKey, fallback);
+});
 
-export async function getTeamMemberBySlug(slug: string): Promise<any | null> {
+export const getTeamMemberBySlug = cache(async (slug: string): Promise<any | null> => {
   const normalizedSlug = (slug || '').toLowerCase().trim();
+  const cacheKey = `team:${normalizedSlug}`;
+  const cached = getCached<any | null>(cacheKey);
+  if (cached !== null && cached !== undefined) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
@@ -197,7 +288,8 @@ export async function getTeamMemberBySlug(slug: string): Promise<any | null> {
         ) || null;
       }
       if (item) {
-        return toPlain({ ...item, slug: item.slug || slugifyName(item.name) });
+        const plain = toPlain({ ...item, slug: item.slug || slugifyName(item.name) });
+        return setCached(cacheKey, plain);
       }
     }
   } catch (err) {
@@ -208,44 +300,67 @@ export async function getTeamMemberBySlug(slug: string): Promise<any | null> {
       (m.slug && m.slug.toLowerCase() === normalizedSlug) ||
       slugifyName(m.name) === normalizedSlug
   );
-  return fallback ? toPlain({ ...fallback, slug: fallback.slug || slugifyName(fallback.name) }) : null;
-}
+  const plainFallback = fallback ? toPlain({ ...fallback, slug: fallback.slug || slugifyName(fallback.name) }) : null;
+  return setCached(cacheKey, plainFallback);
+});
 
-export async function getPortfolio(category?: string): Promise<any[]> {
+export const getPortfolio = cache(async (category?: string): Promise<any[]> => {
+  const cacheKey = `portfolio:${category || 'All'}`;
+  const cached = getCached<any[]>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
       const query = category && category !== 'All' ? { category } : {};
       const items = await Portfolio.find(query).sort({ order_num: 1 }).lean();
-      if (items && items.length > 0) return toPlain(items);
+      if (items && items.length > 0) {
+        const plain = toPlain(items);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn('Using fallback portfolio');
   }
   if (category && category !== 'All') {
-    return toPlain(seedData.portfolio.filter((p) => p.category === category));
+    const filtered = toPlain(seedData.portfolio.filter((p) => p.category === category));
+    return setCached(cacheKey, filtered);
   }
-  return toPlain(seedData.portfolio);
-}
+  const fallback = toPlain(seedData.portfolio);
+  return setCached(cacheKey, fallback);
+});
 
-export async function getVideos(category?: string): Promise<any[]> {
+export const getVideos = cache(async (category?: string): Promise<any[]> => {
+  const cacheKey = `videos:${category || 'All'}`;
+  const cached = getCached<any[]>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
       const query = category && category !== 'All' ? { category } : {};
       const items = await Video.find(query).sort({ order_num: 1 }).lean();
-      if (items && items.length > 0) return toPlain(items);
+      if (items && items.length > 0) {
+        const plain = toPlain(items);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn('Using fallback videos');
   }
   if (category && category !== 'All') {
-    return toPlain(seedData.videos.filter((v) => v.category === category));
+    const filtered = toPlain(seedData.videos.filter((v) => v.category === category));
+    return setCached(cacheKey, filtered);
   }
-  return toPlain(seedData.videos);
-}
+  const fallback = toPlain(seedData.videos);
+  return setCached(cacheKey, fallback);
+});
 
-export async function getPosts(): Promise<any[]> {
+export const getPosts = cache(async (): Promise<any[]> => {
+  const cacheKey = 'posts';
+  const cached = getCached<any[]>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
@@ -267,16 +382,26 @@ export async function getPosts(): Promise<any[]> {
       })
         .sort({ is_featured: -1, published_at: -1 })
         .lean();
-      if (items && items.length > 0) return toPlain(items);
+      if (items && items.length > 0) {
+        const plain = toPlain(items);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn('Using fallback posts');
   }
-  return toPlain(seedData.posts);
-}
+  const fallback = toPlain(seedData.posts);
+  return setCached(cacheKey, fallback);
+});
 
-export async function getPostBySlug(slug: string, options?: { preview?: boolean }): Promise<any | null> {
+export const getPostBySlug = cache(async (slug: string, options?: { preview?: boolean }): Promise<any | null> => {
   const normalizedSlug = (slug || '').toLowerCase().trim();
+  const cacheKey = options?.preview ? '' : `post:${normalizedSlug}`;
+  if (cacheKey) {
+    const cached = getCached<any | null>(cacheKey);
+    if (cached !== null && cached !== undefined) return cached;
+  }
+
   try {
     const conn = await connectDB();
     if (conn) {
@@ -298,17 +423,27 @@ export async function getPostBySlug(slug: string, options?: { preview?: boolean 
       }
 
       const item = await Post.findOne(query).lean();
-      if (item) return toPlain(item);
+      if (item) {
+        const plain = toPlain(item);
+        if (cacheKey) setCached(cacheKey, plain);
+        return plain;
+      }
     }
   } catch (err) {
     console.warn(`Using fallback post for slug: ${slug}`);
   }
   const fallback = (seedData.posts as any[]).find((p) => p.slug === normalizedSlug) || null;
-  return toPlain(fallback);
-}
+  const plainFallback = toPlain(fallback);
+  if (cacheKey) setCached(cacheKey, plainFallback);
+  return plainFallback;
+});
 
-export async function getRelatedPosts(currentSlug: string, category?: string, limit = 3): Promise<any[]> {
+export const getRelatedPosts = cache(async (currentSlug: string, category?: string, limit = 3): Promise<any[]> => {
   const normalizedSlug = (currentSlug || '').toLowerCase().trim();
+  const cacheKey = `related:${normalizedSlug}:${category || 'all'}:${limit}`;
+  const cached = getCached<any[]>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
@@ -334,7 +469,8 @@ export async function getRelatedPosts(currentSlug: string, category?: string, li
           .lean();
 
         if (sameCategory && sameCategory.length >= limit) {
-          return toPlain(sameCategory);
+          const plain = toPlain(sameCategory);
+          return setCached(cacheKey, plain);
         }
 
         const existingIds = (sameCategory || []).map((p: any) => p._id);
@@ -348,47 +484,69 @@ export async function getRelatedPosts(currentSlug: string, category?: string, li
           .limit(remainingCount)
           .lean();
 
-        return toPlain([...(sameCategory || []), ...(additional || [])]);
+        const plain = toPlain([...(sameCategory || []), ...(additional || [])]);
+        return setCached(cacheKey, plain);
       }
 
       const items = await Post.find(baseFilter).sort({ published_at: -1 }).limit(limit).lean();
-      if (items && items.length > 0) return toPlain(items);
+      if (items && items.length > 0) {
+        const plain = toPlain(items);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn('Using fallback related posts');
   }
 
   const fallbackAll = (seedData.posts as any[]).filter((p) => p.slug !== normalizedSlug);
-  return toPlain(fallbackAll.slice(0, limit));
-}
+  const plainFallback = toPlain(fallbackAll.slice(0, limit));
+  return setCached(cacheKey, plainFallback);
+});
 
-export async function getFaqs(category?: string): Promise<any[]> {
+export const getFaqs = cache(async (category?: string): Promise<any[]> => {
+  const cacheKey = `faqs:${category || 'All'}`;
+  const cached = getCached<any[]>(cacheKey);
+  if (cached) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
       const query = category && category !== 'All' ? { category } : {};
       const items = await Faq.find(query).sort({ order_num: 1 }).lean();
-      if (items && items.length > 0) return toPlain(items);
+      if (items && items.length > 0) {
+        const plain = toPlain(items);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn('Using fallback faqs');
   }
   if (category && category !== 'All') {
-    return toPlain(seedData.faqs.filter((f) => f.category === category));
+    const filtered = toPlain(seedData.faqs.filter((f) => f.category === category));
+    return setCached(cacheKey, filtered);
   }
-  return toPlain(seedData.faqs);
-}
+  const fallback = toPlain(seedData.faqs);
+  return setCached(cacheKey, fallback);
+});
 
-export async function getLandingPageBySlug(slug: string): Promise<any | null> {
+export const getLandingPageBySlug = cache(async (slug: string): Promise<any | null> => {
+  const cacheKey = `landing:${slug}`;
+  const cached = getCached<any | null>(cacheKey);
+  if (cached !== null && cached !== undefined) return cached;
+
   try {
     const conn = await connectDB();
     if (conn) {
       const item = await LandingPage.findOne({ slug, is_active: true }).lean();
-      if (item) return toPlain(item);
+      if (item) {
+        const plain = toPlain(item);
+        return setCached(cacheKey, plain);
+      }
     }
   } catch (err) {
     console.warn(`Using fallback landing page for slug: ${slug}`);
   }
   const fallback = seedData.landingPages.find((l) => l.slug === slug) || null;
-  return toPlain(fallback);
-}
+  const plainFallback = toPlain(fallback);
+  return setCached(cacheKey, plainFallback);
+});

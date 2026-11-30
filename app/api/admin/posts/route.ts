@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { requireApiPermission } from '@/lib/auth';
 import { connectDB } from '@/lib/db';
 import { Post } from '@/lib/models/Post';
+import { invalidateDataCache } from '@/lib/data';
 
 export const revalidate = 0;
 
@@ -182,6 +183,8 @@ export async function POST(req: Request) {
 
     // Immediate Cache Invalidation across all blog routes & sitemap
     try {
+      invalidateDataCache('post');
+      invalidateDataCache('related');
       revalidatePath('/blog');
       revalidatePath(`/blog/${cleanPayload.slug}`);
       revalidatePath('/sitemap.xml');
@@ -226,6 +229,8 @@ export async function DELETE(req: Request) {
 
     // Revalidate paths
     try {
+      invalidateDataCache('post');
+      invalidateDataCache('related');
       revalidatePath('/blog');
       revalidatePath(`/blog/${slug}`);
       revalidatePath('/sitemap.xml');

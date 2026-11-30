@@ -143,12 +143,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
         />
 
-        {/* Google Fonts: Cinzel (Display), Manrope (Text), JetBrains Mono (Technical) */}
+        {/* Google Fonts: Cinzel, JetBrains Mono, Manrope, Montserrat */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap"
         />
 
         {/* Favicons */}
