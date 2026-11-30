@@ -78,6 +78,8 @@ const SERVICE_ALIASES: Record<string, string> = {
   'ecommerce': 'ecommerce-development',
   'video-motion': 'video-editing-motion-graphics',
   'graphic-design': 'graphic-design-branding',
+  'digital-marketing': 'digital-marketing-seo',
+  'social-media': 'social-media-management',
 };
 
 const COURSE_ALIASES: Record<string, string> = {

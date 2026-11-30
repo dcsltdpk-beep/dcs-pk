@@ -5343,7 +5343,9 @@ footer.site-footer {
 .service-hero-hl {
   position: relative;
   color: #221e54;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .service-hero-hl::after {
@@ -5715,7 +5717,7 @@ footer.site-footer {
   box-shadow: 0 40px 80px -30px rgba(240, 154, 42, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.6);
   width: 100%;
   box-sizing: border-box;
-  min-height: 520px;
+  min-height: auto;
 }
 
 .dcs-services-root-deck #particles {
@@ -5734,13 +5736,20 @@ footer.site-footer {
   top: auto !important;
   z-index: 1 !important;
   display: grid !important;
-  grid-template-columns: 1.05fr 1fr !important;
-  gap: clamp(24px, 4vw, 50px) !important;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.95fr) !important;
+  gap: clamp(24px, 3.5vw, 48px) !important;
   align-items: center !important;
-  margin-top: clamp(20px, 3.5vh, 40px) !important;
+  margin-top: clamp(16px, 2.5vh, 32px) !important;
   pointer-events: auto !important;
   width: 100% !important;
   box-sizing: border-box !important;
+}
+
+.dcs-services-root-deck .hero-content-col {
+  min-width: 0;
+  width: 100%;
+  position: relative;
+  z-index: 2;
 }
 
 .dcs-services-root-deck .reveal {
@@ -5772,42 +5781,43 @@ footer.site-footer {
 }
 
 .dcs-services-root-deck h1 {
-  margin: 22px 0;
-  font-size: clamp(38px, 4.8vw, 68px);
-  line-height: 1.02;
+  margin: clamp(14px, 2.2vh, 22px) 0;
+  font-size: clamp(28px, 3.8vw, 54px);
+  line-height: 1.12;
   font-weight: 800;
   letter-spacing: -0.02em;
   text-transform: uppercase;
   color: var(--navy-800);
   position: relative;
   z-index: 0;
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal !important;
 }
 
 .dcs-services-root-deck h1 .hl {
   position: relative;
   color: var(--navy-800);
-  white-space: nowrap;
+  white-space: normal !important;
+  word-break: normal;
+  overflow-wrap: break-word;
+  display: inline;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.75));
+  background-size: 0% 36%;
+  background-repeat: no-repeat;
+  background-position: left 88%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-size 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dcs-services-root-deck h1 .hl.highlight-active,
+.dcs-services-root-deck h1 .hl.is-active {
+  background-size: 100% 36%;
 }
 
 .dcs-services-root-deck h1 .hl::after {
-  content: "";
-  position: absolute;
-  left: -4px;
-  right: -4px;
-  bottom: 6px;
-  height: 34%;
-  z-index: -1;
-  background: #ffffff;
-  opacity: 0.75;
-  border-radius: 6px;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.dcs-services-root-deck h1 .hl.highlight-active::after,
-.dcs-services-root-deck h1 .hl.is-active::after {
-  transform: scaleX(1);
+  display: none !important;
 }
 
 /* Crisp Terminal Typewriter Caret */
@@ -5943,6 +5953,9 @@ footer.site-footer {
   border: 1px solid #ffffff;
   box-shadow: 0 30px 60px -25px rgba(28, 25, 73, 0.4);
   clip-path: path("M 0 120 Q 0 90 30 90 L 70 90 Q 100 90 100 60 L 100 28 Q 100 0 128 0 L 9999 0 L 9999 9999 L 0 9999 Z");
+  max-width: 480px;
+  width: 100%;
+  margin-left: auto;
 }
 
 .dcs-services-root-deck .visual canvas {
@@ -6145,7 +6158,16 @@ footer.site-footer {
   box-shadow: 0 20px 50px -30px rgba(28, 25, 73, 0.35);
   overflow: hidden;
   isolation: isolate;
+  cursor: pointer;
   transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s, opacity 0.35s;
+}
+
+.dcs-services-root-deck .svc-card-link-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 26px;
+  text-decoration: none;
 }
 
 .dcs-services-root-deck .svc::before {
@@ -6262,6 +6284,13 @@ footer.site-footer {
   font-size: 14px;
   font-weight: 700;
   color: var(--blue);
+  position: relative;
+  z-index: 2;
+}
+
+.dcs-services-root-deck .svc .btn {
+  position: relative;
+  z-index: 2;
 }
 
 .dcs-services-root-deck .svc:hover .svc-link {
@@ -6274,6 +6303,7 @@ footer.site-footer {
   transition: transform 0.25s;
 }
 
+.dcs-services-root-deck .svc:hover .svc-link svg,
 .dcs-services-root-deck .svc-link:hover svg {
   transform: translate(3px, -3px);
 }
@@ -6564,12 +6594,19 @@ footer.site-footer {
 
 /* Responsive Overrides */
 @media (max-width: 1080px) {
-  .dcs-services-root-deck .hero {
-    grid-template-columns: 1fr;
+  .dcs-services-root-deck .hero-shell-grid {
+    grid-template-columns: minmax(0, 1.18fr) minmax(290px, 0.82fr) !important;
+    gap: 32px !important;
+  }
+
+  .dcs-services-root-deck h1,
+  .dcs-services-root-deck .service-detail-heading {
+    font-size: clamp(26px, 3.4vw, 42px) !important;
+    line-height: 1.14 !important;
   }
 
   .dcs-services-root-deck .visual {
-    max-width: 560px;
+    max-width: 440px;
     width: 100%;
     margin: 0 auto;
   }
@@ -6597,6 +6634,49 @@ footer.site-footer {
   }
 }
 
+@media (max-width: 900px) {
+  .dcs-services-root-deck .hero-shell {
+    padding: 30px 24px 40px !important;
+    border-radius: 28px !important;
+  }
+
+  .dcs-services-root-deck .hero-shell-grid,
+  .dcs-services-root-deck .hero {
+    grid-template-columns: 1fr !important;
+    gap: 34px !important;
+    margin-top: 16px !important;
+  }
+
+  .dcs-services-root-deck .hero-content-col {
+    max-width: 100%;
+  }
+
+  .dcs-services-root-deck h1,
+  .dcs-services-root-deck .service-detail-heading {
+    font-size: clamp(26px, 4.2vw, 38px) !important;
+    line-height: 1.15 !important;
+    margin: 16px 0 !important;
+  }
+
+  .dcs-services-root-deck .lead {
+    max-width: 100%;
+    font-size: 15px;
+  }
+
+  .dcs-services-root-deck .visual {
+    max-width: 420px;
+    width: 100%;
+    margin: 0 auto;
+    aspect-ratio: 1 / 0.95;
+    clip-path: none;
+    border-radius: 24px;
+  }
+
+  .dcs-services-root-deck .shield {
+    width: 58%;
+  }
+}
+
 .dcs-services-root-deck .service-detail-grid {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -6605,6 +6685,115 @@ footer.site-footer {
 }
 
 @media (max-width: 640px) {
+  .dcs-services-root-deck .dcs-hero-section,
+  .dcs-services-root-deck .dcs-section-hero {
+    padding: 12px 10px 0 !important;
+  }
+
+  .dcs-services-root-deck .hero-shell {
+    padding: 24px 18px 32px !important;
+    border-radius: 22px !important;
+    min-height: auto !important;
+  }
+
+  .dcs-services-root-deck .hero-shell-grid,
+  .dcs-services-root-deck .hero {
+    grid-template-columns: 1fr !important;
+    gap: 26px !important;
+    margin-top: 12px !important;
+  }
+
+  .dcs-services-root-deck .tag {
+    font-size: 11.5px !important;
+    padding: 6px 12px !important;
+  }
+
+  .dcs-services-root-deck h1,
+  .dcs-services-root-deck .service-detail-heading {
+    font-size: clamp(22px, 6.4vw, 30px) !important;
+    line-height: 1.16 !important;
+    margin: 14px 0 !important;
+    letter-spacing: -0.015em !important;
+  }
+
+  .dcs-services-root-deck .lead {
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+  }
+
+  .dcs-services-root-deck .actions {
+    margin-top: 20px !important;
+    gap: 10px !important;
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+
+  .dcs-services-root-deck .btn {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 12px 18px !important;
+    font-size: 13.5px !important;
+  }
+
+  .dcs-services-root-deck .stats {
+    margin-top: 20px !important;
+    padding: 14px 6px !important;
+    width: 100% !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    border-radius: 18px !important;
+  }
+
+  .dcs-services-root-deck .stat {
+    padding: 0 8px !important;
+    text-align: center !important;
+    flex: 1 !important;
+  }
+
+  .dcs-services-root-deck .stat b {
+    font-size: 19px !important;
+  }
+
+  .dcs-services-root-deck .stat span {
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+    display: block !important;
+  }
+
+  .dcs-services-root-deck .visual {
+    max-width: 310px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    aspect-ratio: 1 / 1 !important;
+    clip-path: none !important;
+    border-radius: 20px !important;
+  }
+
+  .dcs-services-root-deck .shield {
+    width: 58% !important;
+  }
+
+  .dcs-services-root-deck .chip {
+    padding: 7px 11px !important;
+    font-size: 11px !important;
+    border-radius: 10px !important;
+  }
+
+  .dcs-services-root-deck .chip svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  .dcs-services-root-deck .chip.c1 {
+    top: 14% !important;
+    right: 4% !important;
+  }
+
+  .dcs-services-root-deck .chip.c2 {
+    bottom: 10% !important;
+    left: 4% !important;
+  }
+
   .dcs-services-root-deck .block {
     margin-top: 40px;
     padding: 0;
@@ -6618,23 +6807,6 @@ footer.site-footer {
   .dcs-services-root-deck .why-card,
   .dcs-services-root-deck .cta-band {
     padding: 30px 24px;
-  }
-
-  .dcs-services-root-deck .hero-shell {
-    padding: 20px 20px 36px;
-  }
-
-  .dcs-services-root-deck .stats {
-    display: flex;
-    width: 100%;
-  }
-
-  .dcs-services-root-deck .stat {
-    padding: 0 12px;
-  }
-
-  .dcs-services-root-deck .stat b {
-    font-size: 22px;
   }
 }
 

@@ -203,7 +203,7 @@ export default function Footer({
             <div className="footer-col">
               <h4 className="footer-heading">Corporate Services</h4>
               <ul className="footer-link-list">
-                <li>
+                {/* <li>
                   <Link href="/services/cybersecurity-services" className="footer-nav-link">
                     Cybersecurity
                   </Link>
@@ -227,7 +227,80 @@ export default function Footer({
                   <Link href="/services" className="footer-nav-link">
                     Digital Marketing
                   </Link>
-                </li>
+                </li> */}
+                {Array.isArray(services) && services.length > 0 ? (
+                  services.map((s) => {
+                    const rawSlug = (s.slug || '').replace(/^\/services\/?/, '');
+                    const slug =
+                      rawSlug === 'cybersecurity'
+                        ? 'cybersecurity'
+                        : rawSlug === 'web-development'
+                          ? 'web-development'
+                          : rawSlug === 'software-development'
+                            ? 'software-development'
+                            : rawSlug === 'cloud-devops'
+                              ? 'cloud-devops'
+                              : rawSlug === 'ai-automation'
+                                ? 'ai-automation'
+                                // : rawSlug === 'ecommerce-development'
+                                //   ? 'ecommerce'
+                                //   : rawSlug === 'video-editing-motion-graphics'
+                                //     ? 'video-motion'
+                                //     : rawSlug === 'graphic-design-branding'
+                                //       ? 'graphic-design'
+                                : rawSlug;
+                    return (
+                      <li key={slug || s.title}>
+                        <Link href={`/services/${slug}`} className="footer-nav-link">
+                          {s.title}
+                        </Link>
+                      </li>
+                    );
+                  })
+                ) : (
+                  <>
+                    <li>
+                      <Link href="/services/cybersecurity" className="footer-nav-link">
+                        Cybersecurity Services
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/services/web-development" className="footer-nav-link">
+                        Web Design &amp; Development
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/services/software-development" className="footer-nav-link">
+                        Software &amp; App Development
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/services/cloud-devops" className="footer-nav-link">
+                        Cloud &amp; DevOps Solutions
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/services/ai-automation" className="footer-nav-link">
+                        AI Automation &amp; Chatbots
+                      </Link>
+                    </li>
+                    {/* <li>
+                      <Link href="/services/ecommerce" className="footer-nav-link">
+                        E-Commerce Development
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/services/video-motion" className="footer-nav-link">
+                        Video &amp; Motion Graphics
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/services/graphic-design" className="footer-nav-link">
+                        Graphic Design &amp; Branding
+                      </Link>
+                    </li> */}
+                  </>
+                )}
               </ul>
             </div>
 

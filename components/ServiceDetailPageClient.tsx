@@ -455,11 +455,11 @@ export default function ServiceDetailPageClient({
           <canvas ref={heroParticlesRef} id="particles" aria-hidden="true" />
 
           <div className="hero-shell-grid">
-            <div>
+            <div className="hero-content-col">
               <span className="tag reveal in">
                 <i /> Certified Enterprise Capability
               </span>
-              <h1 className="reveal in" aria-label={fullTitle}>
+              <h1 className="service-detail-heading reveal in" aria-label={fullTitle}>
                 {displayedFirstWord}
                 {!isCursorOnRemaining && (
                   <span className="typewriter-cursor" aria-hidden="true">|</span>
@@ -527,7 +527,7 @@ export default function ServiceDetailPageClient({
               </div>
             </div>
 
-            <div className="visual reveal in" ref={visualCardRef}>
+            <div className="visual service-detail-visual reveal in" ref={visualCardRef}>
               <canvas ref={netCanvasRef} id="net" aria-hidden="true" />
               <div className="shield-wrap" ref={shieldWrapRef}>
                 <svg className="shield" viewBox="0 0 200 230" xmlns="http://www.w3.org/2000/svg">

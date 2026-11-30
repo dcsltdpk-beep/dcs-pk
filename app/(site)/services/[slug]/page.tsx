@@ -22,6 +22,8 @@ export async function generateStaticParams() {
     'ecommerce',
     'video-motion',
     'graphic-design',
+    'digital-marketing',
+    'social-media',
   ].map((slug) => ({ slug }));
   return [...dbSlugs, ...aliasSlugs];
 }

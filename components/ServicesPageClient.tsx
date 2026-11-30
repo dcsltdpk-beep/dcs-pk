@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FaWhatsapp } from 'react-icons/fa6';
 
 interface ServicesPageClientProps {
@@ -17,6 +18,19 @@ export default function ServicesPageClient({
 }: ServicesPageClientProps) {
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('all');
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<string>('all');
+  const router = useRouter();
+
+  const handleCardClick = (url: string, e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('.svc-link') || target.closest('.btn')) {
+      return;
+    }
+    if (e.metaKey || e.ctrlKey) {
+      window.open(url, '_blank');
+      return;
+    }
+    router.push(url);
+  };
 
   // Canvas refs
   const heroParticlesRef = useRef<HTMLCanvasElement>(null);
@@ -649,7 +663,17 @@ export default function ServicesPageClient({
           <div className="grid-svc">
             {/* 01 Web Design */}
             {isVisibleCard('web') && (
-              <article className="svc reveal-s in" data-cat="web">
+              <article
+                className="svc reveal-s in"
+                data-cat="web"
+                onClick={(e) => handleCardClick('/services/web-development', e)}
+              >
+                <Link
+                  href="/services/web-development"
+                  className="svc-card-link-overlay"
+                  aria-label="Web Design & Development"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -672,7 +696,7 @@ export default function ServicesPageClient({
                   <li>Web applications</li>
                   <li>CMS &amp; dashboards</li>
                 </ul>
-                <Link href="/services/web-design-development" className="svc-link">
+                <Link href="/services/web-development" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -683,7 +707,17 @@ export default function ServicesPageClient({
 
             {/* 02 E-commerce */}
             {isVisibleCard('ecommerce') && (
-              <article className="svc reveal-s in" data-cat="ecommerce">
+              <article
+                className="svc reveal-s in"
+                data-cat="ecommerce"
+                onClick={(e) => handleCardClick('/services/ecommerce', e)}
+              >
+                <Link
+                  href="/services/ecommerce"
+                  className="svc-card-link-overlay"
+                  aria-label="E-commerce Development"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -708,7 +742,7 @@ export default function ServicesPageClient({
                   <li>Payment gateways</li>
                   <li>Store optimisation</li>
                 </ul>
-                <Link href="/services/ecommerce-development" className="svc-link">
+                <Link href="/services/ecommerce" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -719,7 +753,17 @@ export default function ServicesPageClient({
 
             {/* 03 Video Editing */}
             {isVisibleCard('video') && (
-              <article className="svc reveal-s in" data-cat="video">
+              <article
+                className="svc reveal-s in"
+                data-cat="video"
+                onClick={(e) => handleCardClick('/services/video-motion', e)}
+              >
+                <Link
+                  href="/services/video-motion"
+                  className="svc-card-link-overlay"
+                  aria-label="Video Editing & Motion Graphics"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -743,7 +787,7 @@ export default function ServicesPageClient({
                   <li>Explainer videos</li>
                   <li>2D motion graphics</li>
                 </ul>
-                <Link href="/services/video-editing-motion-graphics" className="svc-link">
+                <Link href="/services/video-motion" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -754,7 +798,17 @@ export default function ServicesPageClient({
 
             {/* 04 Graphic Design */}
             {isVisibleCard('branding') && (
-              <article className="svc reveal-s in" data-cat="branding">
+              <article
+                className="svc reveal-s in"
+                data-cat="branding"
+                onClick={(e) => handleCardClick('/services/graphic-design', e)}
+              >
+                <Link
+                  href="/services/graphic-design"
+                  className="svc-card-link-overlay"
+                  aria-label="Graphic Design & Branding"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -781,7 +835,7 @@ export default function ServicesPageClient({
                   <li>Social creatives</li>
                   <li>Print &amp; packaging</li>
                 </ul>
-                <Link href="/services/graphic-design-branding" className="svc-link">
+                <Link href="/services/graphic-design" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -792,7 +846,17 @@ export default function ServicesPageClient({
 
             {/* 05 AI Automation */}
             {isVisibleCard('ai') && (
-              <article className="svc reveal-s in" data-cat="ai">
+              <article
+                className="svc reveal-s in"
+                data-cat="ai"
+                onClick={(e) => handleCardClick('/services/ai-automation', e)}
+              >
+                <Link
+                  href="/services/ai-automation"
+                  className="svc-card-link-overlay"
+                  aria-label="AI Automation & Chatbots"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -817,7 +881,7 @@ export default function ServicesPageClient({
                   <li>n8n / Make workflows</li>
                   <li>CRM automation</li>
                 </ul>
-                <Link href="/services/ai-automation-chatbot-development" className="svc-link">
+                <Link href="/services/ai-automation" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -828,7 +892,17 @@ export default function ServicesPageClient({
 
             {/* 06 Cybersecurity */}
             {isVisibleCard('security') && (
-              <article className="svc reveal-s in" data-cat="security">
+              <article
+                className="svc reveal-s in"
+                data-cat="security"
+                onClick={(e) => handleCardClick('/services/cybersecurity', e)}
+              >
+                <Link
+                  href="/services/cybersecurity"
+                  className="svc-card-link-overlay"
+                  aria-label="Cybersecurity Services"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -852,7 +926,7 @@ export default function ServicesPageClient({
                   <li>Security audits</li>
                   <li>SOC monitoring</li>
                 </ul>
-                <Link href="/services/cybersecurity-services" className="svc-link">
+                <Link href="/services/cybersecurity" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -863,7 +937,17 @@ export default function ServicesPageClient({
 
             {/* 07 Marketing & SEO */}
             {isVisibleCard('marketing') && (
-              <article className="svc reveal-s in" data-cat="marketing">
+              <article
+                className="svc reveal-s in"
+                data-cat="marketing"
+                onClick={(e) => handleCardClick('/services/digital-marketing', e)}
+              >
+                <Link
+                  href="/services/digital-marketing"
+                  className="svc-card-link-overlay"
+                  aria-label="Digital Marketing & SEO"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -886,7 +970,7 @@ export default function ServicesPageClient({
                   <li>Technical SEO</li>
                   <li>Link building</li>
                 </ul>
-                <Link href="/services/digital-marketing-seo" className="svc-link">
+                <Link href="/services/digital-marketing" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -897,7 +981,17 @@ export default function ServicesPageClient({
 
             {/* 08 Social Media */}
             {isVisibleCard('social') && (
-              <article className="svc reveal-s in" data-cat="social">
+              <article
+                className="svc reveal-s in"
+                data-cat="social"
+                onClick={(e) => handleCardClick('/services/social-media-management', e)}
+              >
+                <Link
+                  href="/services/social-media-management"
+                  className="svc-card-link-overlay"
+                  aria-label="Social Media Management"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -934,7 +1028,17 @@ export default function ServicesPageClient({
 
             {/* 09 Software Development */}
             {isVisibleCard('software') && (
-              <article className="svc reveal-s in" data-cat="software">
+              <article
+                className="svc reveal-s in"
+                data-cat="software"
+                onClick={(e) => handleCardClick('/services/software-development', e)}
+              >
+                <Link
+                  href="/services/software-development"
+                  className="svc-card-link-overlay"
+                  aria-label="Software & App Development"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -958,7 +1062,7 @@ export default function ServicesPageClient({
                   <li>Custom software</li>
                   <li>APIs &amp; integrations</li>
                 </ul>
-                <Link href="/services/software-application-development" className="svc-link">
+                <Link href="/services/software-development" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -969,7 +1073,17 @@ export default function ServicesPageClient({
 
             {/* 10 Hosting & IT Support */}
             {isVisibleCard('hosting') && (
-              <article className="svc reveal-s in" data-cat="hosting">
+              <article
+                className="svc reveal-s in"
+                data-cat="hosting"
+                onClick={(e) => handleCardClick('/services/domain-hosting-it-support', e)}
+              >
+                <Link
+                  href="/services/domain-hosting-it-support"
+                  className="svc-card-link-overlay"
+                  aria-label="Domain, Hosting & IT Support"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -1005,7 +1119,17 @@ export default function ServicesPageClient({
 
             {/* 11 Cloud & DevOps */}
             {isVisibleCard('cloud') && (
-              <article className="svc reveal-s in" data-cat="cloud">
+              <article
+                className="svc reveal-s in"
+                data-cat="cloud"
+                onClick={(e) => handleCardClick('/services/cloud-devops', e)}
+              >
+                <Link
+                  href="/services/cloud-devops"
+                  className="svc-card-link-overlay"
+                  aria-label="Cloud & DevOps Solutions"
+                  tabIndex={-1}
+                />
                 <div className="svc-top">
                   <span className="svc-ic">
                     <svg
@@ -1028,7 +1152,7 @@ export default function ServicesPageClient({
                   <li>CI/CD pipelines</li>
                   <li>Monitoring &amp; scaling</li>
                 </ul>
-                <Link href="/services/cloud-devops-solutions" className="svc-link">
+                <Link href="/services/cloud-devops" className="svc-link">
                   Service Details &amp; Technical Scope{' '}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M7 17 17 7M8 7h9v9" />
@@ -1038,7 +1162,16 @@ export default function ServicesPageClient({
             )}
 
             {/* 12 Custom Enterprise */}
-            <article className="svc svc-custom reveal-s in">
+            <article
+              className="svc svc-custom reveal-s in"
+              onClick={(e) => handleCardClick('/contact?inquiry_type=quote', e)}
+            >
+              <Link
+                href="/contact?inquiry_type=quote"
+                className="svc-card-link-overlay"
+                aria-label="Custom Enterprise Solution"
+                tabIndex={-1}
+              />
               <div className="svc-top">
                 <span className="svc-ic">
                   <svg
