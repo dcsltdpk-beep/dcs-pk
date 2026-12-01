@@ -72,15 +72,20 @@ export function HomeWhoWeAre({ settings = {} }: HomeWhoWeAreProps) {
       <div className="wrap panel-inner who-grid">
         <div className="rv">
           <span className="eyebrow" style={{ color: 'var(--navy-900)' }}>
-            Who We Are
+            {/* Who We Are */}
+            CYBER SECURITY COMPANY IN LAHORE
           </span>
           <h2 className="title">
-            Pioneering cyber resilience &amp; <span className="mark">digital mastery</span>
+            {/* Pioneering cyber resilience &amp; <span className="mark">digital mastery</span> */}
+            Cyber security &amp; secure <span className="mark"> engineering, from Lahore</span>
           </h2>
           <p className="lead">
-            Founded to deliver international-standard cyber defense, zero-trust architectures and
+            {/* Founded to deliver international-standard cyber defense, zero-trust architectures and
             software engineering to enterprises across Pakistan and the region — from our
-            headquarters in Lahore.
+            headquarters in Lahore. */}
+            Dream Cyber Security is a Lahore-based team delivering VAPT, SOC monitoring,
+            zero-trust security, secure software and AI automation to businesses
+            across Pakistan.
           </p>
           <div className="pillars">
             <div className="pillar card">
@@ -97,7 +102,9 @@ export function HomeWhoWeAre({ settings = {} }: HomeWhoWeAreProps) {
                 </svg>
               </span>
               <div>
-                <b>Cyber Defense</b>
+                {/* <b>Cyber Defense</b>
+                <small>VAPT, SOC &amp; hardening</small> */}
+                <b>Cyber Security</b>
                 <small>VAPT, SOC &amp; hardening</small>
               </div>
             </div>
@@ -115,8 +122,8 @@ export function HomeWhoWeAre({ settings = {} }: HomeWhoWeAreProps) {
                 </svg>
               </span>
               <div>
-                <b>Engineering</b>
-                <small>Secure web, apps &amp; cloud</small>
+                <b>Secure Engineering</b>
+                <small>web, software &amp; cloud</small>
               </div>
             </div>
             <div className="pillar card">
@@ -135,7 +142,7 @@ export function HomeWhoWeAre({ settings = {} }: HomeWhoWeAreProps) {
               </span>
               <div>
                 <b>AI Automation</b>
-                <small>Agents &amp; workflows</small>
+                <small>AI Agents &amp; chatbots</small>
               </div>
             </div>
             <div className="pillar card">
@@ -154,17 +161,19 @@ export function HomeWhoWeAre({ settings = {} }: HomeWhoWeAreProps) {
               </span>
               <div>
                 <b>Skill Academy</b>
-                <small>Training local talent</small>
+                <small>Courses in Lahore</small>
               </div>
             </div>
           </div>
           <div className="actions">
             <Link className="btn btn-blue" href="/about">
-              Explore Our Story{' '}
+              {/* Explore Our Story{' '} */}
+              About Our Firm{' '}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M7 17 17 7M8 7h9v9" />
               </svg>
             </Link>
+            {' '}
             <Link className="btn btn-navy" href="/team">
               Meet the Team{' '}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -420,12 +429,14 @@ export function HomeLowerSections({
       <section className="section hm panel light">
         <div className="wrap panel-inner">
           <div className="center rv" style={{ marginBottom: '36px' }}>
-            <span className="eyebrow">How We Deliver</span>
+            {/* <span className="eyebrow">How We Deliver</span> */}
+            <span className="eyebrow">OUR CYBER SECURITY PROCESS</span>
             <h2 className="title">
               From first call to <span className="mark">secure launch</span>
             </h2>
             <p className="lead">
-              Whichever service you choose, every engagement follows the same security-first process.
+              {/* Whichever service you choose, every engagement follows the same security-first process. */}
+              Whether it is a penetration test or a new website, every Dream Cyber Security project follows the same four steps.
             </p>
           </div>
           <div className="proc">
@@ -446,7 +457,8 @@ export function HomeLowerSections({
                   </svg>
                 </span>
                 <h3>Discover &amp; Assess</h3>
-                <p>We audit your goals, systems and risk exposure to define a clear, measurable scope.</p>
+                {/* <p>We audit your goals, systems and risk exposure to define a clear, measurable scope.</p> */}
+                <p>We review your goals, systems and security risks, then agree a clear, measurable scope.</p>
               </li>
               <li className="step rv">
                 <span className="n">02</span>
@@ -505,7 +517,9 @@ export function HomeLowerSections({
               <span className="lbl">✦ All-in-one solution</span>
               <h3>Business Startup Package</h3>
               <p>
-                A complete launch suite for ambitious startups — branding, logo, website, socials and
+                {/* A complete launch suite for ambitious startups — branding, logo, website, socials and
+                a promo video, secured from day one. */}
+                A complete launch kit for new businesses: logo, website, SEO, a security audit and
                 a promo video, secured from day one.
               </p>
               <div className="chips">
@@ -516,7 +530,7 @@ export function HomeLowerSections({
                 <span>Promo Video</span>
               </div>
               <Link className="btn btn-gold" href="/contact?type=quote&service=startup-package">
-                Get the Package{' '}
+                Get the Startup Package{' '}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                   <path d="M7 17 17 7M8 7h9v9" />
                 </svg>
@@ -531,14 +545,17 @@ export function HomeLowerSections({
         <div className="wrap panel-inner">
           <div className="head rv">
             <div>
-              <span className="eyebrow">Delivered Work</span>
+              {/* <span className="eyebrow">Delivered Work</span> */}
+              <span className="eyebrow">OUR PORTFOLIO</span>
               <h2 className="title">
-                Proof, not <span className="mark">promises</span>
+                {/* Proof, not <span className="mark">promises</span> */}
+                Sample work, <span className="mark">built securely</span>
               </h2>
-              <p className="lead">The same services, delivered for real enterprise clients.</p>
+              {/* <p className="lead">The same services, delivered for real enterprise clients.</p> */}
+              <p className="lead">Selected sample projects from our cyber security, web, video and AI work.</p>
             </div>
             <Link className="btn btn-navy" href="/portfolio">
-              View All Case Studies{' '}
+              View Our Portfolio{' '}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M7 17 17 7M8 7h9v9" />
               </svg>
@@ -581,17 +598,19 @@ export function HomeLowerSections({
           <div className="head rv">
             <div>
               <span className="eyebrow" style={{ color: 'var(--navy-900)' }}>
-                DCS Skill Academy
+                {/* DCS Skill Academy */}
+                SKILL ACADEMY IN LAHORE
               </span>
               <h2 className="title">
                 Learn the skills <span className="mark">we use on client work</span>
               </h2>
               <p className="lead">
-                Practical, mentor-led programs taught by the engineers who deliver our services.
+                {/* Practical, mentor-led programs taught by the engineers who deliver our services. */}
+                Practical, mentor-led courses at our Lahore campus, taught by the engineers who deliver our services.
               </p>
             </div>
             <Link className="btn btn-navy" href="/courses">
-              View All Programs{' '}
+              View All Courses{' '}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M7 17 17 7M8 7h9v9" />
               </svg>
@@ -733,7 +752,8 @@ export function HomeLowerSections({
         <div className="wrap panel-inner">
           <div className="why rv">
             <div>
-              <span className="eyebrow">Why Partner With Us</span>
+              {/* <span className="eyebrow">Why Partner With Us</span> */}
+              <span className="eyebrow">WHY CHOOSE OUR SECURITY TEAM</span>
               <h2 className="title">
                 Built on trust, precision &amp; <span>security</span>
               </h2>
@@ -753,8 +773,9 @@ export function HomeLowerSections({
                     </svg>
                   </span>
                   <div>
-                    <b>Absolute confidentiality</b>
-                    <span>Strict NDAs, encrypted communications and zero-leakage protocols.</span>
+                    <b>Confidentiality first</b>
+                    {/* <span>Strict NDAs, encrypted communications and zero-leakage protocols.</span> */}
+                    <span>Strict NDAs and encrypted communication on every engagement.</span>
                   </div>
                 </li>
                 <li>
@@ -772,7 +793,8 @@ export function HomeLowerSections({
                   </span>
                   <div>
                     <b>Zero-trust by default</b>
-                    <span>Every platform and automation is built with hardened defensive controls.</span>
+                    {/* <span>Every platform and automation is built with hardened defensive controls.</span> */}
+                    <span>We build with zero-trust access and hardened controls from day one.</span>
                   </div>
                 </li>
                 <li>
@@ -790,7 +812,8 @@ export function HomeLowerSections({
                   </span>
                   <div>
                     <b>Engineering rigor</b>
-                    <span>Multi-stage peer testing and vulnerability analysis on every release.</span>
+                    {/* <span>Multi-stage peer testing and vulnerability analysis on every release.</span> */}
+                    <span>Every release goes through peer review and vulnerability testing.</span>
                   </div>
                 </li>
                 <li>
@@ -808,7 +831,8 @@ export function HomeLowerSections({
                   </span>
                   <div>
                     <b>Direct access to engineers</b>
-                    <span>Immediate escalation channels and transparent progress reports.</span>
+                    {/* <span>Immediate escalation channels and transparent progress reports.</span> */}
+                    <span>Talk to the engineers doing the work, with clear progress reports.</span>
                   </div>
                 </li>
               </ul>
@@ -818,23 +842,23 @@ export function HomeLowerSections({
                 <b data-count="250">
                   0<em>+</em>
                 </b>
-                <span>Enterprise Projects</span>
+                <span>Projects Delivered</span>
               </div>
               <div>
                 <b data-count="180">
                   0<em>+</em>
                 </b>
-                <span>Satisfied Clients</span>
+                <span>Clients Served</span>
               </div>
               <div>
                 <b data-count="35">
                   0<em>+</em>
                 </b>
-                <span>Security &amp; Tech Experts</span>
+                <span>Engineers &amp; Specialists</span>
               </div>
               <div>
                 <b>2–4h</b>
-                <span>Response SLA</span>
+                <span>Reply Time (Business Hours)</span>
               </div>
             </div>
           </div>
@@ -847,13 +871,14 @@ export function HomeLowerSections({
           <div className="rv">
             <div className="head">
               <div>
-                <span className="eyebrow">Threat Advisories &amp; News</span>
+                {/* <span className="eyebrow">Threat Advisories &amp; News</span> */}
+                <span className="eyebrow">CYBER SECURITY INSIGHTS</span>
                 <h2 className="title">
-                  Latest <span className="mark">insights</span>
+                  Latest security <span className="mark">insights</span>
                 </h2>
               </div>
               <Link className="link" href="/blog">
-                All posts{' '}
+                All articles{' '}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                   <path d="M7 17 17 7M8 7h9v9" />
                 </svg>
