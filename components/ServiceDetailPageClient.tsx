@@ -614,90 +614,23 @@ export default function ServiceDetailPageClient({
 
           <div className="service-detail-grid">
             {/* Left Column: Scope, Capabilities & Strategic Value */}
-            <div>
+            <div className="service-detail-main">
               <span className="eyebrow">Technical Scope</span>
-              <h2
-                style={{
-                  fontSize: 'clamp(28px, 3.4vw, 44px)',
-                  fontWeight: 800,
-                  lineHeight: 1.15,
-                  color: 'var(--navy-800)',
-                  marginTop: '10px',
-                  marginBottom: '18px',
-                }}
-              >
+              <h2 className="service-detail-scope-title">
                 {service.title} <span className="u">Architecture</span>
               </h2>
 
-              <p
-                style={{
-                  fontSize: '16px',
-                  lineHeight: '1.75',
-                  color: 'var(--navy-700)',
-                  marginBottom: '28px',
-                  whiteSpace: 'pre-line',
-                }}
-              >
+              <p className="service-detail-scope-desc">
                 {service.description || service.summary}
               </p>
 
               {/* Capabilities Card */}
-              <div
-                className="svc"
-                style={{
-                  padding: '32px',
-                  marginBottom: '26px',
-                }}
-              >
-                <h3
-                  style={{
-                    fontSize: '20px',
-                    fontWeight: 700,
-                    color: 'var(--navy-800)',
-                    marginBottom: '18px',
-                    marginTop: 0,
-                  }}
-                >
-                  Key Service Features &amp; Technical Capabilities
-                </h3>
-                <ul
-                  style={{
-                    listStyle: 'none',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                    margin: 0,
-                    padding: 0,
-                  }}
-                >
+              <div className="svc service-detail-capabilities-card">
+                <h3>Key Service Features &amp; Technical Capabilities</h3>
+                <ul className="service-detail-features-list">
                   {featuresList.map((f, idx) => (
-                    <li
-                      key={idx}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '12px',
-                        fontSize: '14.5px',
-                        lineHeight: 1.5,
-                        color: 'var(--navy-700)',
-                        background: 'transparent',
-                        border: 'none',
-                        padding: 0,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: '24px',
-                          height: '24px',
-                          borderRadius: '50%',
-                          background: 'linear-gradient(135deg, var(--gold-light), var(--gold))',
-                          display: 'grid',
-                          placeItems: 'center',
-                          flexShrink: 0,
-                          marginTop: '2px',
-                          color: 'var(--navy-900)',
-                        }}
-                      >
+                    <li key={idx}>
+                      <span className="service-detail-feature-check">
                         <Check size={14} strokeWidth={2.8} />
                       </span>
                       <span>{f}</span>
@@ -708,83 +641,30 @@ export default function ServiceDetailPageClient({
 
               {/* Strategic Benefits Highlight Card */}
               {service.benefits && (
-                <div
-                  className="svc svc-custom"
-                  style={{
-                    padding: '28px 32px',
-                  }}
-                >
-                  <h4
-                    style={{
-                      fontSize: '18px',
-                      fontWeight: 700,
-                      color: 'var(--gold)',
-                      marginBottom: '10px',
-                    }}
-                  >
-                    Strategic Business Benefits
-                  </h4>
-                  <p
-                    style={{
-                      fontSize: '14.5px',
-                      lineHeight: '1.7',
-                      color: '#c9c6e6',
-                      margin: 0,
-                      whiteSpace: 'pre-line',
-                    }}
-                  >
-                    {service.benefits}
-                  </p>
+                <div className="svc svc-custom service-detail-benefits-card">
+                  <h4>Strategic Business Benefits</h4>
+                  <p>{service.benefits}</p>
                 </div>
               )}
             </div>
 
             {/* Right Column: Direct Engagement Navy Consultation Card */}
-            <div style={{ position: 'sticky', top: '100px' }}>
-              <div
-                className="why-card"
-                style={{
-                  gridTemplateColumns: '1fr',
-                  padding: '40px 36px',
-                  gap: '24px',
-                }}
-              >
+            <div className="service-detail-aside">
+              <div className="why-card service-detail-engagement-card">
                 <div>
                   <span className="eyebrow light">Direct Engagement</span>
-                  <h3
-                    style={{
-                      fontSize: '24px',
-                      fontWeight: 800,
-                      color: '#ffffff',
-                      marginTop: '8px',
-                      lineHeight: 1.25,
-                    }}
-                  >
+                  <h3 className="service-detail-engagement-title">
                     Request Service Consultation
                   </h3>
-                  <p
-                    style={{
-                      color: '#c9c6e6',
-                      fontSize: '14.5px',
-                      lineHeight: 1.6,
-                      marginTop: '12px',
-                      marginBottom: '26px',
-                    }}
-                  >
+                  <p className="service-detail-engagement-desc">
                     Engage directly with our technical team in Lahore to schedule an evaluation or discuss technical scope
                     for {service.title}.
                   </p>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div className="service-detail-engagement-actions">
                     <Link
                       href={`/contact?inquiry_type=quote&target=${encodeURIComponent(service.title)}`}
                       className="btn btn-blue"
-                      style={{
-                        width: '100%',
-                        justifyContent: 'center',
-                        fontSize: '15px',
-                        padding: '14px 20px',
-                      }}
                     >
                       <span>Request Detailed Proposal</span>
                       <ArrowUpRight size={16} />
@@ -796,35 +676,15 @@ export default function ServiceDetailPageClient({
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-outline"
-                      style={{
-                        width: '100%',
-                        justifyContent: 'center',
-                        fontSize: '15px',
-                        padding: '14px 20px',
-                        background: '#25D366',
-                        borderColor: '#25D366',
-                        color: '#ffffff',
-                      }}
+                      className="btn btn-outline service-detail-wa-btn"
                     >
                       <FaWhatsapp size={18} />
                       <span>Chat Directly on WhatsApp</span>
                     </a>
                   </div>
 
-                  <div
-                    style={{
-                      marginTop: '28px',
-                      paddingTop: '20px',
-                      borderTop: '1px solid rgba(255, 255, 255, 0.12)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      color: '#b9b6d8',
-                      fontSize: '13px',
-                    }}
-                  >
-                    <Clock size={16} style={{ color: 'var(--gold)' }} />
+                  <div className="service-detail-engagement-sla">
+                    <Clock size={16} style={{ color: 'var(--gold)', flexShrink: 0 }} />
                     <span>Average response time: &lt; 2 business hours</span>
                   </div>
                 </div>
