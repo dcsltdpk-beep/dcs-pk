@@ -386,12 +386,12 @@ img {
 @keyframes megaFadeIn {
   from {
     opacity: 0;
-    margin-top: 8px;
+    translate: 0 8px;
   }
 
   to {
     opacity: 1;
-    margin-top: 0;
+    translate: 0 0;
   }
 }
 
@@ -1164,7 +1164,6 @@ header {
   position: relative;
   overflow: hidden;
   background: radial-gradient(ellipse at 65% 45%, #0b1d45 0%, #03081a 60%, #020617 100%);
-  transition: min-height 1.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html.intro-active .hero-section,
@@ -2003,6 +2002,7 @@ a.btn.btn-primary:hover {
 
 /* Scroll Up Button - Positioned below WhatsApp */
 .scroll-to-top-btn {
+  position: relative;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -2016,7 +2016,7 @@ a.btn.btn-primary:hover {
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 12px rgba(0, 240, 255, 0.15);
-  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.28s ease, color 0.28s ease;
   opacity: 0;
   visibility: hidden;
   transform: translateY(10px) scale(0.85);
@@ -2044,6 +2044,16 @@ a.btn.btn-primary:hover {
 .scroll-to-top-btn.near-bottom {
   border-color: #00f0ff;
   box-shadow: 0 0 18px rgba(0, 240, 255, 0.55), 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.scroll-to-top-btn.near-bottom::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1.5px solid #00f0ff;
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.65);
+  pointer-events: none;
   animation: scroll-btn-pulse 2s infinite ease-in-out;
 }
 
@@ -2051,13 +2061,13 @@ a.btn.btn-primary:hover {
 
   0%,
   100% {
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.25), 0 6px 20px rgba(0, 0, 0, 0.5);
-    border-color: rgba(0, 240, 255, 0.4);
+    opacity: 0.25;
+    transform: scale(0.98);
   }
 
   50% {
-    box-shadow: 0 0 24px rgba(0, 240, 255, 0.75), 0 6px 20px rgba(0, 0, 0, 0.5);
-    border-color: #00f0ff;
+    opacity: 0.95;
+    transform: scale(1.1);
   }
 }
 
@@ -2095,26 +2105,34 @@ a.btn.btn-primary:hover {
 }
 
 .vertical-contact-tab .v-pulse-dot {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--gold, #f9ac43);
-  box-shadow: 0 0 0 0 rgba(249, 172, 67, 0.85);
-  animation: vContactPulse 2s infinite;
   flex-shrink: 0;
+}
+
+.vertical-contact-tab .v-pulse-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(249, 172, 67, 0.75);
+  pointer-events: none;
+  animation: vContactPulse 2s infinite;
 }
 
 @keyframes vContactPulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(249, 172, 67, 0.85);
+    transform: scale(1);
+    opacity: 0.85;
   }
 
-  70% {
-    box-shadow: 0 0 0 7px rgba(249, 172, 67, 0);
-  }
-
+  70%,
   100% {
-    box-shadow: 0 0 0 0 rgba(249, 172, 67, 0);
+    transform: scale(2.8);
+    opacity: 0;
   }
 }
 
@@ -4073,6 +4091,7 @@ details.faq-item[open] {
 .loader-progress-glow {
   position: absolute;
   top: 0;
+  left: 0;
   height: 100%;
   width: 45%;
   background: linear-gradient(90deg, transparent, #FBAE43, #B9DDEB, transparent);
@@ -4161,22 +4180,22 @@ details.faq-item[open] {
   0%,
   100% {
     transform: scale(1);
-    box-shadow: 0 0 20px rgba(251, 174, 67, 0.35);
+    opacity: 0.92;
   }
 
   50% {
     transform: scale(1.05);
-    box-shadow: 0 0 32px rgba(251, 174, 67, 0.65), 0 0 10px rgba(185, 221, 235, 0.5);
+    opacity: 1;
   }
 }
 
 @keyframes progress-slide {
   0% {
-    left: -50%;
+    transform: translateX(-110%);
   }
 
   100% {
-    left: 110%;
+    transform: translateX(250%);
   }
 }
 
@@ -4891,6 +4910,20 @@ footer.site-footer {
   background: #00e5ff;
   box-shadow: 0 0 6px #00e5ff;
   animation: pulseGlow 1.5s infinite;
+}
+
+@keyframes pulseGlow {
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
 }
 
 .services-dial-card-title,
@@ -16480,21 +16513,33 @@ footer.site-footer {
 }
 
 .dcs-btn-main .dot {
+  position: relative;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--gold);
-  box-shadow: 0 0 0 0 rgba(249, 172, 67, .7);
+}
+
+.dcs-btn-main .dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(249, 172, 67, 0.75);
+  pointer-events: none;
   animation: dcsPulse 2s infinite;
 }
 
 @keyframes dcsPulse {
-  70% {
-    box-shadow: 0 0 0 8px rgba(249, 172, 67, 0);
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
   }
 
+  70%,
   100% {
-    box-shadow: 0 0 0 0 rgba(249, 172, 67, 0);
+    transform: scale(2.6);
+    opacity: 0;
   }
 }
 
@@ -17539,16 +17584,16 @@ body.mobile-menu-open {
   font-weight: 700;
   font-size: 14px;
   color: var(--blue, #3a3fb8);
-  transition: gap .2s;
 }
 
 .hm .link svg {
   width: 15px;
   height: 15px;
+  transition: transform .2s;
 }
 
-.hm .link:hover {
-  gap: 10px;
+.hm .link:hover svg {
+  transform: translateX(4px);
 }
 
 .hm .ic {
@@ -17678,6 +17723,16 @@ body.mobile-menu-open {
   place-items: center;
   color: var(--gold, #f9ac43);
   background: linear-gradient(135deg, var(--blue, #3a3fb8), var(--navy-800, #221e54));
+}
+
+.hm .play::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(249, 172, 67, 0.75);
+  box-shadow: 0 0 14px rgba(249, 172, 67, 0.45);
+  pointer-events: none;
   animation: ring 2s infinite;
 }
 
@@ -17690,12 +17745,14 @@ body.mobile-menu-open {
 
 @keyframes ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(249, 172, 67, .7);
+    transform: scale(1);
+    opacity: 0.75;
   }
 
   70%,
   100% {
-    box-shadow: 0 0 0 24px rgba(249, 172, 67, 0);
+    transform: scale(1.55);
+    opacity: 0;
   }
 }
 

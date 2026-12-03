@@ -111,22 +111,61 @@ export default function Header({
     setPillStyle((prev) => ({ ...prev, opacity: 0 }));
   }, [pathname]);
 
-  // Scroll shrink & progress line
+  // Scroll shrink & progress line (cached maxScroll + rAF-throttled)
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 20);
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      const progress = max > 0 ? Math.min(Math.max(window.scrollY / max, 0), 1) : 0;
+    let maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
+    let scrolledState = false;
+    let rafId: number | null = null;
+
+    const updateMaxScroll = () => {
+      maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
+    };
+
+    const applyScroll = () => {
+      rafId = null;
+      const y = window.scrollY;
+      const nextScrolled = y > 20;
+      if (nextScrolled !== scrolledState) {
+        scrolledState = nextScrolled;
+        setScrolled(nextScrolled);
+      }
+      const progress = maxScroll > 0 ? Math.min(Math.max(y / maxScroll, 0), 1) : 0;
+      const progressStr = progress.toFixed(3);
       if (barRef.current) {
-        barRef.current.style.setProperty('--p', progress.toFixed(3));
+        barRef.current.style.setProperty('--p', progressStr);
       }
       if (headerRef.current) {
-        headerRef.current.style.setProperty('--p', progress.toFixed(3));
+        headerRef.current.style.setProperty('--p', progressStr);
       }
     };
+
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = requestAnimationFrame(applyScroll);
+      }
+    };
+
+    const onResize = () => {
+      updateMaxScroll();
+      onScroll();
+    };
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onResize);
+      ro.observe(document.documentElement);
+    }
+
     window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onResize, { passive: true });
+    applyScroll();
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      if (ro) ro.disconnect();
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Click outside and Escape key handler

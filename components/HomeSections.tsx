@@ -19,6 +19,9 @@ function useHomeScrollReveal() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    const observed: HTMLElement[] = [];
+    const countRafIds: number[] = [];
+
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -36,25 +39,45 @@ function useHomeScrollReveal() {
           io.unobserve(target);
 
           target.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
+            if (el.dataset.countDone === '1') return;
+            el.dataset.countDone = '1';
             const end = parseFloat(el.dataset.count || '0');
-            const em = el.querySelector('em')?.outerHTML || '';
+            let textNode =
+              el.firstChild && el.firstChild.nodeType === Node.TEXT_NODE
+                ? (el.firstChild as Text)
+                : null;
+            if (!textNode) {
+              textNode = document.createTextNode('0');
+              el.insertBefore(textNode, el.firstChild);
+            }
             const t0 = performance.now();
             const frame = (now: number) => {
               const p = Math.min(1, (now - t0) / 1400);
-              el.innerHTML = Math.round(end * (1 - Math.pow(1 - p, 3))) + em;
-              if (p < 1) requestAnimationFrame(frame);
+              textNode!.nodeValue = String(Math.round(end * (1 - Math.pow(1 - p, 3))));
+              if (p < 1) {
+                countRafIds.push(requestAnimationFrame(frame));
+              }
             };
-            requestAnimationFrame(frame);
+            countRafIds.push(requestAnimationFrame(frame));
           });
         });
       },
       { threshold: 0.15 }
     );
 
-    document.querySelectorAll('.rv').forEach((el) => io.observe(el));
+    document.querySelectorAll<HTMLElement>('.rv').forEach((el) => {
+      if (el.dataset.rvBound === '1') return;
+      el.dataset.rvBound = '1';
+      observed.push(el);
+      io.observe(el);
+    });
 
     return () => {
       io.disconnect();
+      countRafIds.forEach((id) => cancelAnimationFrame(id));
+      observed.forEach((el) => {
+        delete el.dataset.rvBound;
+      });
     };
   }, []);
 }

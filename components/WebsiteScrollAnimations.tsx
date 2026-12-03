@@ -46,21 +46,29 @@ export default function WebsiteScrollAnimations() {
 
       if (allSections.length <= 1) return () => { };
 
-      // Calculate sticky positioning per section
+      // Calculate sticky positioning per section (batched reads before writes to prevent layout thrashing)
       const updateStickyTops = () => {
         const isMobileOrTablet = window.innerWidth <= 992;
+        const vh = window.innerHeight;
 
-        // Hero sections across all pages are strictly relative in normal document flow so they remain 100% visible on load
         const heroes = main.querySelectorAll<HTMLElement>(
           'section.hero-section, section.dcs-section-hero, section.dcs-hero-section'
         );
+        const sectionHeights = isMobileOrTablet
+          ? null
+          : allSections.map((sec) =>
+              sec.classList.contains('cyber-wheel-track') ? 0 : sec.offsetHeight
+            );
+        const footer = document.querySelector<HTMLElement>('footer.site-footer');
+
+        // Hero sections across all pages are strictly relative in normal document flow so they remain 100% visible on load
         heroes.forEach((hero) => {
           hero.style.position = 'relative';
           hero.style.top = 'auto';
           hero.style.zIndex = '1';
         });
 
-        allSections.forEach((sec) => {
+        allSections.forEach((sec, idx) => {
           if (isMobileOrTablet) {
             sec.style.position = 'relative';
             sec.style.top = 'auto';
@@ -78,8 +86,7 @@ export default function WebsiteScrollAnimations() {
             // Dynamically calculate sticky top:
             // If the section is taller than the viewport, pin it so the entire section (including
             // all bottom cards and buttons) scrolls fully into view before locking (top = vh - secH).
-            const vh = window.innerHeight;
-            const secH = sec.offsetHeight;
+            const secH = sectionHeights![idx];
             if (secH > vh) {
               sec.style.top = `${vh - secH}px`;
             } else {
@@ -89,7 +96,6 @@ export default function WebsiteScrollAnimations() {
         });
 
         // Footer is NEVER sticky — it rests naturally at the bottom of the page
-        const footer = document.querySelector<HTMLElement>('footer.site-footer');
         if (footer) {
           footer.style.position = 'relative';
           footer.style.top = 'auto';
@@ -112,19 +118,22 @@ export default function WebsiteScrollAnimations() {
 
       updateStickyTops();
 
-      const onResize = () => {
-        updateStickyTops();
+      let stickyRafId: number | null = null;
+      const scheduleStickyUpdate = () => {
+        if (stickyRafId !== null) return;
+        stickyRafId = requestAnimationFrame(() => {
+          stickyRafId = null;
+          updateStickyTops();
+        });
       };
 
-      window.addEventListener('resize', onResize, { passive: true });
+      window.addEventListener('resize', scheduleStickyUpdate, { passive: true });
 
       // ResizeObserver to dynamically update sticky tops when content size changes
       // (e.g. accordion modules/FAQs open/close, lazy images, web fonts)
       let resizeObserver: ResizeObserver | null = null;
       if (typeof ResizeObserver !== 'undefined') {
-        resizeObserver = new ResizeObserver(() => {
-          updateStickyTops();
-        });
+        resizeObserver = new ResizeObserver(scheduleStickyUpdate);
         allSections.forEach((sec) => {
           resizeObserver?.observe(sec);
         });
@@ -132,17 +141,17 @@ export default function WebsiteScrollAnimations() {
 
       // Event listener for <details> toggle events (modules and FAQs) across the page
       const onToggle = () => {
-        updateStickyTops();
-        requestAnimationFrame(updateStickyTops);
+        scheduleStickyUpdate();
       };
       main.addEventListener('toggle', onToggle, true);
 
       // Secondary check after web fonts and late images settle
-      const settleTimer = setTimeout(updateStickyTops, 600);
+      const settleTimer = setTimeout(scheduleStickyUpdate, 600);
 
       return () => {
         clearTimeout(settleTimer);
-        window.removeEventListener('resize', onResize);
+        if (stickyRafId !== null) cancelAnimationFrame(stickyRafId);
+        window.removeEventListener('resize', scheduleStickyUpdate);
         main.removeEventListener('toggle', onToggle, true);
         if (resizeObserver) {
           resizeObserver.disconnect();
@@ -182,6 +191,7 @@ export default function WebsiteScrollAnimations() {
         )
       ).filter((el) => {
         return (
+          !el.classList.contains('rv') &&
           !el.closest('.mega-dropdown-menu') &&
           !el.closest('.mobile-drawer') &&
           !el.closest('.cyber-wheel-track')
