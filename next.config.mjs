@@ -6,6 +6,7 @@ const nextConfig = {
   swcMinify: true,
   experimental: {
     serverComponentsExternalPackages: ['mongoose'],
+    optimizePackageImports: ['lucide-react', 'react-icons'],
   },
   images: {
     formats: ['image/avif', 'image/webp'],
@@ -16,6 +17,10 @@ const nextConfig = {
       {
         protocol: 'https',
         hostname: 'res.cloudinary.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
       },
     ],
   },
@@ -40,7 +45,13 @@ const nextConfig = {
         ],
       },
       {
-        source: '/(logo.png|og-image.png|favicon.ico)',
+        source: '/(logo.png|og-image.png|favicon.ico|bg.jpg|nameplate-real-life.jpg)',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+        ],
+      },
+      {
+        source: '/uploads/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
         ],

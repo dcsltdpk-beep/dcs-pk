@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 
 function extractYoutubeId(urlOrId?: string): string {
   if (!urlOrId) return 'inWWhr5tnEA';
@@ -201,9 +202,12 @@ export function HomeWhoWeAre({ settings = {} }: HomeWhoWeAreProps) {
               />
             ) : (
               <>
-                <img
-                  src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1400&q=80"
+                <Image
+                  src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1000&q=80"
                   alt="Dream Cyber Security corporate video"
+                  fill
+                  sizes="(max-width: 900px) 100vw, 50vw"
+                  loading="lazy"
                 />
                 <span className="play">
                   <svg viewBox="0 0 24 24" fill="currentColor">

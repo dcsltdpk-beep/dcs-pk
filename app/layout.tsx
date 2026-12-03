@@ -1,9 +1,40 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
+import Script from 'next/script';
+import { Cinzel, JetBrains_Mono, Manrope, Montserrat } from 'next/font/google';
 import TopProgressBar from '@/components/TopProgressBar';
 import { getSettings } from '@/lib/data';
 import { SITE_URL, getCanonicalUrl } from '@/lib/seo';
+
+const cinzel = Cinzel({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800', '900'],
+  variable: '--font-display-nf',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-tech-nf',
+  display: 'swap',
+});
+
+const manrope = Manrope({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700', '800'],
+  variable: '--font-body-nf',
+  display: 'swap',
+});
+
+const montserrat = Montserrat({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700', '800', '900'],
+  style: ['normal', 'italic'],
+  variable: '--font-montserrat-nf',
+  display: 'swap',
+});
 
 export const viewport: Viewport = {
   themeColor: '#28245F',
@@ -96,53 +127,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const ga4Id = settings.ga4_id;
 
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${cinzel.variable} ${jetbrainsMono.variable} ${manrope.variable} ${montserrat.variable}`}
+    >
       <head>
-        {/* Google Fonts: Cinzel, JetBrains Mono, Manrope, Montserrat */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap"
-        />
-
         {/* Favicons */}
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/icon.png" type="image/png" />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
-
-        {/* Google Tag Manager (GTM) */}
-        {gtmId && (
-          <>
-            <script async src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`} />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                `,
-              }}
-            />
-          </>
-        )}
-
-        {/* Google Analytics 4 (GA4) if present */}
-        {ga4Id && (
-          <>
-            <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`} />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                  gtag('config', '${ga4Id}');
-                `,
-              }}
-            />
-          </>
-        )}
 
         {/* Google Search Console verification meta tag */}
         <meta
@@ -183,6 +176,43 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <TopProgressBar />
         </Suspense>
         {children}
+
+        {/* Google Tag Manager (GTM) - deferred until page load */}
+        {gtmId && (
+          <>
+            <Script
+              id="gtm-script"
+              src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`}
+              strategy="lazyOnload"
+            />
+            <Script id="gtm-init" strategy="lazyOnload">
+              {`
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                gtag('js', new Date());
+              `}
+            </Script>
+          </>
+        )}
+
+        {/* Google Analytics 4 (GA4) - deferred until page load */}
+        {ga4Id && (
+          <>
+            <Script
+              id="ga4-script"
+              src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`}
+              strategy="lazyOnload"
+            />
+            <Script id="ga4-init" strategy="lazyOnload">
+              {`
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                gtag('js', new Date());
+                gtag('config', '${ga4Id}');
+              `}
+            </Script>
+          </>
+        )}
       </body>
     </html>
   );
