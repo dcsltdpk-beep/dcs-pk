@@ -50,27 +50,39 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
   const iconRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const popupRef = useRef<HTMLDivElement>(null);
 
-  // Merge prop services with rich metadata from lib/services.ts
+  // Merge prop services with rich metadata from lib/services.ts without colliding shared slugs (e.g. Digital Marketing vs SEO)
   const services: Service[] = useMemo(() => {
     if (!propServices || propServices.length === 0) {
       return defaultServices;
     }
+
+    const slugCounts = defaultServices.reduce<Record<string, number>>((acc, s) => {
+      acc[s.slug] = (acc[s.slug] || 0) + 1;
+      return acc;
+    }, {});
+
     return defaultServices.map((defSvc) => {
-      const match = propServices.find(
-        (p: any) =>
-          (p.slug && p.slug === defSvc.slug) ||
-          (p.title && p.title.toLowerCase().includes(defSvc.short.toLowerCase())) ||
-          (p.title && defSvc.title.toLowerCase().includes(p.title.toLowerCase()))
-      );
-      if (match) {
+      const normalizedDefTitle = defSvc.title.toLowerCase();
+      const match =
+        propServices.find((p: any) => p.slug && p.slug === defSvc.slug) ||
+        propServices.find((p: any) => p.title && p.title.toLowerCase() === normalizedDefTitle);
+
+      if (!match) return defSvc;
+
+      // Preserve distinct wheel titles/descriptions for split capabilities sharing one DB slug (Marketing vs SEO)
+      if (slugCounts[defSvc.slug] > 1) {
         return {
           ...defSvc,
-          title: match.title || defSvc.title,
-          desc: match.summary || match.description || defSvc.desc,
           slug: match.slug || defSvc.slug,
         };
       }
-      return defSvc;
+
+      return {
+        ...defSvc,
+        title: match.title || defSvc.title,
+        desc: match.summary || match.description || defSvc.desc,
+        slug: match.slug || defSvc.slug,
+      };
     });
   }, [propServices]);
 
@@ -88,6 +100,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
   const activeRef = useRef(0);
 
   const go = useCallback((d: number) => {
+    isScrollingControlled.current = false;
     target.current = Math.round(target.current) + d;
     lastInput.current = performance.now();
   }, []);
@@ -305,6 +318,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
     let settledAt = 0;
     let raf = 0;
     let prev = performance.now();
+    lastInput.current = prev;
     let lastMobTick = 0;
     let lastDomCur = Number.NaN;
     let lastDomOpen = Number.NaN;
@@ -357,8 +371,16 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
       }
 
       const isMob = vw < 768;
-      // Smooth ~30fps cap on mobile when wheel is settled/idle to reduce battery & main-thread usage
-      if (isMob && !dragging.current && !isScrollingControlled.current && Math.abs(target.current - current.current) < 0.01 && open > 0.99 && now - lastMobTick < 32) {
+      // Smooth ~30fps cap on mobile once DOM is synced & wheel is settled/idle
+      if (
+        isMob &&
+        !Number.isNaN(lastDomCur) &&
+        !dragging.current &&
+        !isScrollingControlled.current &&
+        Math.abs(target.current - current.current) < 0.01 &&
+        open > 0.99 &&
+        now - lastMobTick < 32
+      ) {
         raf = requestAnimationFrame(loop);
         return;
       }
@@ -379,9 +401,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
       const idx = ((Math.round(cur) % N) + N) % N;
       if (idx !== activeRef.current) {
         activeRef.current = idx;
-        React.startTransition(() => {
-          setActive(idx);
-        });
+        setActive(idx);
       }
 
       const distFromCircle = Math.abs(cur - Math.round(cur));
@@ -412,7 +432,10 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
       }
 
       const domDirty =
-        Math.abs(cur - lastDomCur) > 0.0004 || Math.abs(open - lastDomOpen) > 0.002;
+        Number.isNaN(lastDomCur) ||
+        Number.isNaN(lastDomOpen) ||
+        Math.abs(cur - lastDomCur) > 0.0004 ||
+        Math.abs(open - lastDomOpen) > 0.002;
 
       for (let i = 0; i < N; i++) {
         const a = wrap((i - cur) * STEP);
@@ -563,6 +586,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
 
     const down = (e: PointerEvent) => {
       if ((e.target as HTMLElement).closest('.popup, .controls, .icon, a, button')) return;
+      isScrollingControlled.current = false;
       dragging.current = true;
       moved = false;
       dragX = e.clientX;
@@ -651,7 +675,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
             const IconComponent = s.icon;
             return (
               <button
-                key={s.title}
+                key={s.id}
                 ref={(el) => {
                   iconRefs.current[i] = el;
                 }}
@@ -737,7 +761,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
           <div className="services-dial-dots-row">
             {services.map((s, i) => (
               <button
-                key={s.title}
+                key={s.id}
                 type="button"
                 className={`services-dial-dot ${i === active ? 'on' : ''}`}
                 onClick={() => goTo(i)}

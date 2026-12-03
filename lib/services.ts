@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 
 export type Service = {
+  id: string;
   title: string;
   slug: string;
   short: string;
@@ -15,6 +16,7 @@ export type Service = {
 
 export const services: Service[] = [
   {
+    id: "web-development",
     title: "Web Development",
     slug: "web-design-development",
     short: "Web Dev",
@@ -24,6 +26,7 @@ export const services: Service[] = [
     points: ["Custom websites", "Web applications", "CMS & dashboards"],
   },
   {
+    id: "digital-marketing",
     title: "Digital Marketing",
     slug: "digital-marketing-seo",
     short: "Marketing",
@@ -33,6 +36,7 @@ export const services: Service[] = [
     points: ["Paid ads (Meta / Google)", "Funnels & landing pages", "Analytics & reporting"],
   },
   {
+    id: "ai-automation",
     title: "AI & Automation",
     slug: "ai-automation-chatbot-development",
     short: "AI",
@@ -42,6 +46,7 @@ export const services: Service[] = [
     points: ["AI agents & chatbots", "n8n / Make workflows", "CRM automation"],
   },
   {
+    id: "seo",
     title: "SEO",
     slug: "digital-marketing-seo",
     short: "SEO",
@@ -51,6 +56,7 @@ export const services: Service[] = [
     points: ["Technical audits", "Content & keywords", "Link building"],
   },
   {
+    id: "cybersecurity",
     title: "Cyber Security",
     slug: "cybersecurity-services",
     short: "Security",
@@ -60,6 +66,7 @@ export const services: Service[] = [
     points: ["Penetration testing", "Security audits", "Hardening & monitoring"],
   },
   {
+    id: "ecommerce-development",
     title: "E-commerce Development",
     slug: "ecommerce-development",
     short: "E-commerce",
@@ -69,6 +76,7 @@ export const services: Service[] = [
     points: ["Shopify / WooCommerce", "Payment integrations", "Store optimisation"],
   },
   {
+    id: "video-motion-graphics",
     title: "Video & Motion Graphics",
     slug: "video-editing-motion-graphics",
     short: "Video",
@@ -78,6 +86,7 @@ export const services: Service[] = [
     points: ["Video editing", "2D motion graphics", "Reels & ads"],
   },
   {
+    id: "graphic-design-branding",
     title: "Graphic Design & Branding",
     slug: "graphic-design-branding",
     short: "Branding",
@@ -87,6 +96,7 @@ export const services: Service[] = [
     points: ["Logo & identity", "Social creatives", "Print & packaging"],
   },
   {
+    id: "software-app-development",
     title: "Software & App Development",
     slug: "software-application-development",
     short: "Apps",
@@ -96,6 +106,7 @@ export const services: Service[] = [
     points: ["Android & iOS apps", "Custom software", "APIs & integrations"],
   },
   {
+    id: "domain-hosting-it-support",
     title: "Domain, Hosting & IT Support",
     slug: "domain-hosting-it-support",
     short: "Hosting",
@@ -105,6 +116,7 @@ export const services: Service[] = [
     points: ["Domains & hosting", "Business email", "IT support"],
   },
   {
+    id: "social-media-management",
     title: "Social Media Management",
     slug: "social-media-management",
     short: "Social",
@@ -114,6 +126,7 @@ export const services: Service[] = [
     points: ["Content calendars", "Community management", "Growth strategy"],
   },
   {
+    id: "cloud-devops-solutions",
     title: "Cloud & DevOps Solutions",
     slug: "cloud-devops-solutions",
     short: "Cloud",

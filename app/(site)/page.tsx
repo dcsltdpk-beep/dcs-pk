@@ -39,7 +39,7 @@ async function getData() {
 
   return {
     settings,
-    services: allServices.slice(0, 10),
+    services: allServices.slice(0, 12),
     courses: allCourses.slice(0, 4),
     portfolio: allPortfolio.slice(0, 4),
     posts: allPosts.slice(0, 2),
