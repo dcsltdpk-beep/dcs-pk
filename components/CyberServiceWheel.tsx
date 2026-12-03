@@ -170,12 +170,16 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
       return;
     }
 
+    const initialVw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+    const isMobInit = initialVw < 768;
+    const isTabInit = initialVw >= 768 && initialVw < 1024;
+    const renderScale = isMobInit ? 0.55 : isTabInit ? 0.75 : 1.0;
+
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
-    // Cap pixel ratio to 1.2 to eliminate GPU rasterization bottlenecks and guarantee locked 120 FPS
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
-    renderer.setSize(W, H, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobInit ? 1.0 : 1.2));
+    renderer.setSize(Math.round(W * renderScale), Math.round(H * renderScale), false);
     renderer.domElement.style.cssText = `width:${W}px;height:${H}px;display:block;position:absolute;inset:0;pointer-events:none;`;
     host.appendChild(renderer.domElement);
 
@@ -184,20 +188,48 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
     camera.position.z = 1000;
 
     let pmrem: THREE.PMREMGenerator | null = null;
-    try {
-      pmrem = new THREE.PMREMGenerator(renderer);
-      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    } catch (e) {
-      console.warn('PMREM environment generation warning:', e);
+    if (!isMobInit && !isTabInit) {
+      try {
+        pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      } catch (e) {
+        console.warn('PMREM environment generation warning:', e);
+      }
+    } else {
+      // Lightweight 3-point studio hemisphere fill on mobile/tablet (avoids synchronous PMREM cubemap stall)
+      const hemi = new THREE.HemisphereLight('#b9ddeb', '#1c1949', 1.45);
+      scene.add(hemi);
+      const rimBlue = new THREE.PointLight('#4fb4ff', 1.8, 0, 0);
+      rimBlue.position.set(-500, 250, 400);
+      scene.add(rimBlue);
     }
 
-    // Background image as an opaque plane
-    const tex = new THREE.TextureLoader().load('/bg.jpg');
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const bg = new THREE.Mesh(
-      new THREE.PlaneGeometry(W, H),
-      new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
+    // Background image as an opaque plane (Next-optimized WebP/AVIF on mobile/desktop with raw fallback)
+    const texUrl = isMobInit
+      ? '/_next/image?url=%2Fbg.jpg&w=1080&q=75'
+      : '/_next/image?url=%2Fbg.jpg&w=1920&q=80';
+    let fallbackTex: THREE.Texture | null = null;
+    const texLoader = new THREE.TextureLoader();
+    const bgMat = new THREE.MeshBasicMaterial({ color: '#0b1026', toneMapped: false });
+    const tex = texLoader.load(
+      texUrl,
+      (loaded) => {
+        loaded.colorSpace = THREE.SRGBColorSpace;
+        bgMat.color.set('#ffffff');
+        bgMat.map = loaded;
+        bgMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        fallbackTex = texLoader.load('/bg.jpg', (fb) => {
+          fb.colorSpace = THREE.SRGBColorSpace;
+          bgMat.color.set('#ffffff');
+          bgMat.map = fb;
+          bgMat.needsUpdate = true;
+        });
+      }
     );
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(W, H), bgMat);
     bg.position.z = -600;
     scene.add(bg);
 
@@ -209,12 +241,12 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
     warm.position.set(500, 300, 400);
     scene.add(warm);
 
-    // Optimized high-performance liquid glass material (fast 120fps rendering)
+    // Optimized high-performance liquid glass material
     const glass = (tint: string, extra: Partial<THREE.MeshPhysicalMaterialParameters> = {}) =>
       new THREE.MeshPhysicalMaterial({
         roughness: 0.08,
         metalness: 0.1,
-        clearcoat: 1,
+        clearcoat: isMobInit ? 0.6 : 1,
         clearcoatRoughness: 0.04,
         specularIntensity: 1,
         color: new THREE.Color(tint),
@@ -225,7 +257,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
       } as THREE.MeshPhysicalMaterialParameters);
 
     // Liquid-glass spherical lenses for each service node on the wheel
-    const lensGeo = new THREE.SphereGeometry(NODE, 32, 24);
+    const lensGeo = new THREE.SphereGeometry(NODE, isMobInit ? 20 : 28, isMobInit ? 14 : 20);
     const nodes = services.map((s) => {
       const m = new THREE.Mesh(lensGeo, glass(s.hue));
       m.scale.z = 0.45;
@@ -235,7 +267,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
 
     // Gold 3D torus ring highlighting the 12 o'clock active slot
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(NODE * 1.38, 3, 20, 96),
+      new THREE.TorusGeometry(NODE * 1.38, 3, isMobInit ? 12 : 18, isMobInit ? 56 : 84),
       new THREE.MeshPhysicalMaterial({
         color: GOLD,
         metalness: 0.9,
@@ -254,8 +286,8 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
       bevelEnabled: true,
       bevelThickness: 14,
       bevelSize: 14,
-      bevelSegments: 8,
-      curveSegments: 20,
+      bevelSegments: isMobInit ? 4 : 6,
+      curveSegments: isMobInit ? 12 : 16,
     });
     panelGeo.center();
     const panelMat = glass('#28245f', { roughness: 0.1, opacity: 0.85 });
@@ -264,44 +296,73 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
     const panelHome = toWorld(PANEL.x, PANEL.y);
     const topSlot = toWorld(CX, CY - R);
 
-    // Spring physics & animation loop
+    // Spring physics & animation loop (hoisted Color objects to avoid per-frame GC churn)
+    const baseSlabColor = new THREE.Color('#28245f');
+    const tmpHueColor = new THREE.Color();
+    const tint = new THREE.Color();
     let open = 0;
     let openV = 0;
     let settledAt = 0;
-    const tint = new THREE.Color();
     let raf = 0;
     let prev = performance.now();
-    let vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+    let lastMobTick = 0;
+    let lastDomCur = Number.NaN;
+    let lastDomOpen = Number.NaN;
+    let vw = initialVw;
     const handleResize = () => {
       vw = window.innerWidth;
     };
     window.addEventListener('resize', handleResize, { passive: true });
 
-    // Viewport visibility tracking: pause WebGL when off-screen to guarantee 120fps smooth scrolling for the rest of the site
-    let isVisible = true;
+    // Start paused until IntersectionObserver confirms section is in/near viewport
+    let isVisible = false;
+    let isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
     let observer: IntersectionObserver | null = null;
     try {
       observer = new IntersectionObserver(
         ([entry]) => {
           isVisible = entry.isIntersecting;
           isTrackVisibleRef.current = entry.isIntersecting;
-          if (isVisible && !raf) {
+          if (isVisible && isTabVisible && !raf) {
             prev = performance.now();
             raf = requestAnimationFrame(loop);
+          } else if (!isVisible && raf) {
+            cancelAnimationFrame(raf);
+            raf = 0;
           }
         },
-        { rootMargin: '300px 0px 300px 0px' }
+        { rootMargin: '250px 0px 250px 0px' }
       );
       if (trackRef.current) observer.observe(trackRef.current);
     } catch {
       isVisible = true;
     }
 
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible && isVisible && !raf) {
+        prev = performance.now();
+        raf = requestAnimationFrame(loop);
+      } else if (!isTabVisible && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const loop = (now: number) => {
-      if (!isVisible) {
+      if (!isVisible || !isTabVisible) {
         raf = 0;
         return;
       }
+
+      const isMob = vw < 768;
+      // Smooth ~30fps cap on mobile when wheel is settled/idle to reduce battery & main-thread usage
+      if (isMob && !dragging.current && !isScrollingControlled.current && Math.abs(target.current - current.current) < 0.01 && open > 0.99 && now - lastMobTick < 32) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+      lastMobTick = now;
 
       const dt = Math.min((now - prev) / 1000, 0.05);
       prev = now;
@@ -312,7 +373,6 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
         lastInput.current = now;
       }
 
-      // Ultra-smooth 120fps critically-damped follow rate (instant & crisp follow during scroll)
       const followRate = isScrollingControlled.current ? 22.0 : 10.0;
       current.current += (target.current - current.current) * (1 - Math.exp(-dt * followRate));
       const cur = current.current;
@@ -324,14 +384,10 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
         });
       }
 
-      // Exact angular distance of closest service from the 12 o'clock active circle
       const distFromCircle = Math.abs(cur - Math.round(cur));
-      // Strict threshold: service node MUST actually be inside the 12 o'clock highlight circle
       const isInCircle = distFromCircle <= 0.14;
-      // Proximity factor: 1.0 when perfectly centered in circle, drops strictly to 0 when exiting the circle
       const circleProximity = Math.max(0, Math.min(1, (0.14 - distFromCircle) / 0.08));
 
-      // After user pauses scrolling on a touchpad, magnetically snap to the nearest full service slot
       if (isScrollingControlled.current && now - lastInput.current > 130) {
         const nearestSlot = Math.round(target.current);
         if (Math.abs(target.current - nearestSlot) > 0.005) {
@@ -347,7 +403,6 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
       }
       const wantOpen = settledAt && now - settledAt > 60 && isInCircle ? 1 : 0;
 
-      // Jelly spring for popup opening (only if actually in circle)
       if (!isInCircle) {
         open = Math.max(0, open - dt * 18.0);
         openV = 0;
@@ -356,8 +411,11 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
         open = Math.max(0, open + openV * dt);
       }
 
+      const domDirty =
+        Math.abs(cur - lastDomCur) > 0.0004 || Math.abs(open - lastDomOpen) > 0.002;
+
       for (let i = 0; i < N; i++) {
-        const a = wrap((i - cur) * STEP); // 0 = 12 o'clock top slot
+        const a = wrap((i - cur) * STEP);
         const x = CX + Math.sin(a) * R;
         const y = CY - Math.cos(a) * R;
         const vis = Math.abs(a) <= Math.PI / 2 + 0.35;
@@ -367,32 +425,30 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
         const m = nodes[i];
         if (m) {
           m.visible = vis;
-          m.position.copy(toWorld(x, y));
-          m.position.z = near * 26;
+          m.position.set(x - W / 2, H / 2 - y, near * 26);
           m.scale.set(sc, sc, 0.45 * sc);
         }
 
-        const el = iconRefs.current[i];
-        if (el) {
-          el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${sc})`;
-          el.style.opacity = vis ? String(Math.min(1, 1.6 - Math.abs(a) / 1.35)) : '0';
-          el.style.pointerEvents = vis ? 'auto' : 'none';
-          el.classList.toggle('is-top', near > 0.85);
+        if (domDirty) {
+          const el = iconRefs.current[i];
+          if (el) {
+            el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${sc})`;
+            el.style.opacity = vis ? String(Math.min(1, 1.6 - Math.abs(a) / 1.35)) : '0';
+            el.style.pointerEvents = vis ? 'auto' : 'none';
+            el.classList.toggle('is-top', near > 0.85);
+          }
         }
       }
 
       ring.scale.setScalar(0.92 + Math.min(open, 1) * 0.08);
       ring.rotation.z += dt * 0.5;
 
-      // Panel smoothly rises into place in front of the person only when a service is inside the active circle
       const o = Math.max(0, open);
       panel.visible = o > 0.01 && circleProximity > 0.05;
       panelMat.opacity = Math.max(0, Math.min(0.85, 0.85 * o * circleProximity));
       panel.position.lerpVectors(topSlot, panelHome, Math.min(o, 1));
       panel.position.z = -40;
 
-      // Adapt 3D glass slab dimensions to match responsive card on mobile/tablet/desktop
-      const isMob = vw < 768;
       const isTab = vw >= 768 && vw < 1024;
       const cardSx = isMob ? 2.58 : isTab ? 1.41 : 1.0;
       const cardSy = isMob ? 2.45 : isTab ? 1.41 : 1.0;
@@ -403,27 +459,30 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
       );
 
       if (services[idx]) {
-        tint.set(services[idx].hue).lerp(new THREE.Color('#28245f'), 0.55);
+        tmpHueColor.set(services[idx].hue);
+        tint.copy(tmpHueColor).lerp(baseSlabColor, 0.55);
         panelMat.color.lerp(tint, 0.1);
       }
 
-      const p = popupRef.current;
-      if (p) {
-        // Multiplier: 1.0 when dead center in circle, drops strictly to 0 when exiting the circle
-        const t = Math.min(1, Math.max(0, (o - 0.35) / 0.65)) * circleProximity;
-        p.style.opacity = String(t);
-        p.style.transform = `translate(-50%, -50%) translateY(${(1 - t) * 14}px) scale(${0.94 + 0.06 * t})`;
-        p.style.pointerEvents = t > 0.85 ? 'auto' : 'none';
+      if (domDirty) {
+        lastDomCur = cur;
+        lastDomOpen = open;
+        const p = popupRef.current;
+        if (p) {
+          const t = Math.min(1, Math.max(0, (o - 0.35) / 0.65)) * circleProximity;
+          p.style.opacity = String(t);
+          p.style.transform = `translate(-50%, -50%) translateY(${(1 - t) * 14}px) scale(${0.94 + 0.06 * t})`;
+          p.style.pointerEvents = t > 0.85 ? 'auto' : 'none';
+        }
       }
 
       renderer.render(scene, camera);
       raf = requestAnimationFrame(loop);
     };
 
-    raf = requestAnimationFrame(loop);
-
     return () => {
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       cancelAnimationFrame(raf);
       observer?.disconnect();
       scene.traverse((o) => {
@@ -434,6 +493,7 @@ export default function CyberServiceWheel({ services: propServices }: CyberServi
         }
       });
       tex.dispose();
+      fallbackTex?.dispose();
       pmrem?.dispose();
       renderer.dispose();
       if (host.contains(renderer.domElement)) {

@@ -302,9 +302,32 @@ const CONTINENT_INTERNAL_LINES: [number, number][][] = [
 ];
 
 // -------------------------------------------------------------
-// POINT-IN-POLYGON & INTERNAL WIREFRAME MESH GENERATOR
+// POINT-IN-POLYGON & INDEXED WIREFRAME MESH GENERATOR (LAZY)
 // Fills continents with dense, intricate, holographic detailing lines
 // -------------------------------------------------------------
+const DEG_TO_RAD = Math.PI / 180;
+const PITCH_RAD = -14 * DEG_TO_RAD;
+const COS_PITCH = Math.cos(PITCH_RAD);
+const SIN_PITCH = Math.sin(PITCH_RAD);
+
+interface UnitPoint {
+  xb: number;
+  yb: number;
+  zb: number;
+}
+
+function toUnitPoint(lonDeg: number, latDeg: number, altitude = 0): UnitPoint {
+  const lon = lonDeg * DEG_TO_RAD;
+  const lat = latDeg * DEG_TO_RAD;
+  const scale = 1 + altitude;
+  const cosLat = Math.cos(lat) * scale;
+  return {
+    xb: cosLat * Math.sin(lon),
+    yb: Math.sin(lat) * scale,
+    zb: cosLat * Math.cos(lon),
+  };
+}
+
 function isPointInPoly(pt: [number, number], poly: [number, number][]): boolean {
   const x = pt[0];
   const y = pt[1];
@@ -321,17 +344,23 @@ function isPointInPoly(pt: [number, number], poly: [number, number][]): boolean 
   return inside;
 }
 
-function generateMapSmallLines(): [number, number][][] {
-  const lines: [number, number][][] = [];
+interface IndexedWireframeMesh {
+  xb: Float32Array;
+  yb: Float32Array;
+  zb: Float32Array;
+  edges: Uint16Array; // paired [idxA, idxB]
+}
+
+function buildIndexedWireframeMesh(dLat: number, dLon: number): IndexedWireframeMesh {
+  const verts: UnitPoint[] = [];
+  const edgeList: number[] = [];
+
   const closedPolys = CONTINENT_POLYGONS.filter((p) => {
     if (p.length < 4) return false;
     const first = p[0];
     const last = p[p.length - 1];
     return Math.hypot(first[0] - last[0], first[1] - last[1]) < 0.1;
   });
-
-  const dLat = 2.5;
-  const dLon = 2.9;
 
   closedPolys.forEach((poly) => {
     let minLon = 180;
@@ -346,51 +375,68 @@ function generateMapSmallLines(): [number, number][][] {
       if (pt[1] > maxLat) maxLat = pt[1];
     }
 
-    const interiorPts: [number, number][] = [];
+    const interiorCoords: [number, number][] = [];
+    const interiorVertIdx: number[] = [];
     let rowIdx = 0;
     for (let lat = minLat + dLat * 0.5; lat < maxLat; lat += dLat) {
       const lonOffset = rowIdx % 2 === 1 ? dLon * 0.5 : 0;
       for (let lon = minLon + dLon * 0.5; lon < maxLon; lon += dLon) {
         const pt: [number, number] = [lon + lonOffset, lat];
         if (isPointInPoly(pt, poly)) {
-          interiorPts.push(pt);
+          interiorVertIdx.push(verts.length);
+          verts.push(toUnitPoint(pt[0], pt[1]));
+          interiorCoords.push(pt);
         }
       }
       rowIdx++;
     }
 
-    // Connect interior points within distance threshold (creates equilateral/isosceles triangular mesh)
     const maxDist = dLon * 1.45;
     const minDist = dLon * 0.30;
-    for (let i = 0; i < interiorPts.length; i++) {
-      const p1 = interiorPts[i];
+    for (let i = 0; i < interiorCoords.length; i++) {
+      const p1 = interiorCoords[i];
+      const idx1 = interiorVertIdx[i];
       let connections = 0;
-      for (let j = i + 1; j < interiorPts.length; j++) {
-        const p2 = interiorPts[j];
+      for (let j = i + 1; j < interiorCoords.length; j++) {
+        const p2 = interiorCoords[j];
         const dist = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]);
         if (dist >= minDist && dist <= maxDist) {
-          lines.push([p1, p2]);
+          edgeList.push(idx1, interiorVertIdx[j]);
           connections++;
           if (connections >= 6) break;
         }
       }
 
-      // Connect to nearest polygon boundary vertices so internal mesh links seamlessly to outline
       for (let k = 0; k < poly.length; k++) {
         const bp = poly[k];
         const bDist = Math.hypot(p1[0] - bp[0], p1[1] - bp[1]);
         if (bDist >= minDist && bDist <= maxDist * 1.15) {
-          lines.push([p1, bp]);
+          const bIdx = verts.length;
+          verts.push(toUnitPoint(bp[0], bp[1]));
+          edgeList.push(idx1, bIdx);
           break;
         }
       }
     }
   });
 
-  return lines;
-}
+  const n = verts.length;
+  const xb = new Float32Array(n);
+  const yb = new Float32Array(n);
+  const zb = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    xb[i] = verts[i].xb;
+    yb[i] = verts[i].yb;
+    zb[i] = verts[i].zb;
+  }
 
-const MAP_SMALL_LINES: [number, number][][] = generateMapSmallLines();
+  return {
+    xb,
+    yb,
+    zb,
+    edges: new Uint16Array(edgeList),
+  };
+}
 
 // -------------------------------------------------------------
 // EXTENSIVE NETWORK NODES (Glowing Circular Dots - ZERO PLUS SIGNS)
@@ -575,11 +621,12 @@ const LONGITUDE_MERIDIANS = [
   -180, -150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150,
 ];
 
-// Unified 3D Spherical Projection with View Pitch Tilt
+// Unified 3D Spherical Projection with View Pitch Tilt (used for dynamic pulses)
 function project3D(
   lonDeg: number,
   latDeg: number,
-  rotAngle: number,
+  cosRot: number,
+  sinRot: number,
   cx: number,
   cy: number,
   R: number,
@@ -587,29 +634,77 @@ function project3D(
   parY = 0,
   altitude = 0
 ) {
-  const rad = Math.PI / 180;
-  const lon = lonDeg * rad + rotAngle;
-  const lat = latDeg * rad;
-
-  // Viewing tilt: -14 degrees shifts continents and maps prominently onto the topside of the globe
-  const pitch = -14 * rad;
+  const lon = lonDeg * DEG_TO_RAD;
+  const lat = latDeg * DEG_TO_RAD;
 
   const r = R * (1 + altitude);
   const cosLat = Math.cos(lat);
-  const x0 = cosLat * Math.sin(lon);
-  const y0 = Math.sin(lat);
-  const z0 = cosLat * Math.cos(lon);
+  const xb = cosLat * Math.sin(lon);
+  const yb = Math.sin(lat);
+  const zb = cosLat * Math.cos(lon);
+
+  const x0 = xb * cosRot + zb * sinRot;
+  const z0 = zb * cosRot - xb * sinRot;
 
   // Pitch rotation around X axis
-  const y1 = y0 * Math.cos(pitch) - z0 * Math.sin(pitch);
-  const z1 = y0 * Math.sin(pitch) + z0 * Math.cos(pitch);
+  const y1 = yb * COS_PITCH - z0 * SIN_PITCH;
+  const z1 = yb * SIN_PITCH + z0 * COS_PITCH;
 
   return {
     x: cx + x0 * r + parX,
     y: cy - y1 * r + parY,
-    z: z1, // > 0 means facing the viewer (visible on front hemisphere)
+    z: z1,
     fade: clamp(z1 / 0.18),
   };
+}
+
+// Fast cached projection helper for static precomputed unit-sphere coordinates
+interface PolyCache {
+  xb: Float32Array;
+  yb: Float32Array;
+  zb: Float32Array;
+  px: Float32Array;
+  py: Float32Array;
+  pz: Float32Array;
+}
+
+function createPolyCache(coords: [number, number][]): PolyCache {
+  const n = coords.length;
+  const xb = new Float32Array(n);
+  const yb = new Float32Array(n);
+  const zb = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const u = toUnitPoint(coords[i][0], coords[i][1]);
+    xb[i] = u.xb;
+    yb[i] = u.yb;
+    zb[i] = u.zb;
+  }
+  return {
+    xb,
+    yb,
+    zb,
+    px: new Float32Array(n),
+    py: new Float32Array(n),
+    pz: new Float32Array(n),
+  };
+}
+
+function createGlowSprite(rgb: number[], size = 64, softStop = 0.25): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const gCtx = c.getContext('2d');
+  if (!gCtx) return null;
+  const half = size / 2;
+  const grad = gCtx.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0, 'rgba(255,255,255,0.96)');
+  grad.addColorStop(softStop, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.78)`);
+  grad.addColorStop(0.58, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.24)`);
+  grad.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+  gCtx.fillStyle = grad;
+  gCtx.fillRect(0, 0, size, size);
+  return c;
 }
 
 interface StarItem {
@@ -638,8 +733,6 @@ export default function HeroGlobeExperience() {
   const handleSkip = useCallback(() => {
     forceSettleRef.current = true;
     setIsSettled(true);
-    document.documentElement.classList.remove('intro-active');
-    document.body.classList.remove('intro-active');
   }, []);
 
   useEffect(() => {
@@ -658,35 +751,70 @@ export default function HeroGlobeExperience() {
     if (prefersReducedMotion) {
       forceSettleRef.current = true;
       setIsSettled(true);
-      document.documentElement.classList.remove('intro-active');
-      document.body.classList.remove('intro-active');
     } else {
       forceSettleRef.current = false;
       setIsSettled(false);
-      document.documentElement.classList.add('intro-active');
-      document.body.classList.add('intro-active');
     }
 
+    // Ensure no stale intro-active scroll/visibility lock lingers on root elements
+    document.documentElement.classList.remove('intro-active');
+    document.body.classList.remove('intro-active');
+
     const logoImg = new Image();
-    logoImg.src = '/logo.png';
+    let logoTriedFallback = false;
+    logoImg.onerror = () => {
+      if (!logoTriedFallback) {
+        logoTriedFallback = true;
+        logoImg.src = '/logo.png';
+      }
+    };
+    logoImg.src = '/_next/image?url=%2Flogo.png&w=384&q=85';
+
+    // Offscreen glow sprites (eliminates per-frame createRadialGradient & shadowBlur stalls)
+    const cyanSprite = createGlowSprite(MAP_BRIGHT_CYAN, 64, 0.24);
+    const goldSprite = createGlowSprite(GOLD, 64, 0.24);
 
     let W = 0;
     let H = 0;
     let dpr = 1;
+    let cachedCardTarget: { cx: number; cy: number; R: number; valid: boolean } = {
+      cx: 0,
+      cy: 0,
+      R: 0,
+      valid: false,
+    };
 
     let stars: StarItem[] = [];
     let pulses: DataPulse[] = [];
     let meshEdges: MeshEdge[] = [];
     let airArcs: CommArc[] = [];
 
+    // Lazy precomputed unit-sphere caches (built once in setup)
+    let polyCaches: PolyCache[] = [];
+    let internalCaches: PolyCache[] = [];
+    let latCaches: PolyCache[] = [];
+    let lonCaches: PolyCache[] = [];
+    let arcCaches: PolyCache[] = [];
+    let nodeUnitPts: UnitPoint[] = [];
+    const nodePx = new Float32Array(ALL_NETWORK_NODES.length);
+    const nodePy = new Float32Array(ALL_NETWORK_NODES.length);
+    const nodePz = new Float32Array(ALL_NETWORK_NODES.length);
+    const nodeFadeArr = new Float32Array(ALL_NETWORK_NODES.length);
+    const nodeProxArr = new Float32Array(ALL_NETWORK_NODES.length);
+
+    let wireMesh: IndexedWireframeMesh | null = null;
+    let wirePx = new Float32Array(0);
+    let wirePy = new Float32Array(0);
+    let wirePz = new Float32Array(0);
+    let lastWireIsMobile: boolean | null = null;
+
     const startTime = performance.now();
+    let prevFrameTime = startTime;
+    let lastMobileDrawTime = 0;
     let running = true;
     let animId = 0;
-    // Initial rotation (-16°) positions Africa, Europe, and the Mediterranean directly
-    // in the front center of the globe, with the Americas on the left and Asia on the right!
     let rot = (-16 * Math.PI) / 180;
 
-    // Mouse tracking for interactive rotation, parallax, and node/line proximity
     let mouseX = -9999;
     let mouseY = -9999;
     let isMouseInHero = false;
@@ -694,18 +822,57 @@ export default function HeroGlobeExperience() {
     let currentParallaxY = 0;
     let targetParallaxX = 0;
     let targetParallaxY = 0;
+    let cachedCanvasLeft = 0;
+    let cachedCanvasTop = 0;
+    let cachedCanvasRight = 0;
+    let cachedCanvasBottom = 0;
+
+    const updateCardTargetCache = () => {
+      if (!canvas) return;
+      const heroRect = canvas.getBoundingClientRect();
+      cachedCanvasLeft = heroRect.left;
+      cachedCanvasTop = heroRect.top;
+      cachedCanvasRight = heroRect.right;
+      cachedCanvasBottom = heroRect.bottom;
+
+      const isMobile = W < 900;
+      const cardEl = document.querySelector('.hero-visual');
+      if (cardEl) {
+        const cRect = cardEl.getBoundingClientRect();
+        if (cRect.width > 50 && cRect.height > 50) {
+          const cx_card = cRect.left - heroRect.left + cRect.width / 2;
+          const R_card = isMobile
+            ? Math.max(cRect.width * 0.9, 360)
+            : Math.max(cRect.width * 1.15, 560);
+          const targetApexY = cRect.top - heroRect.top + cRect.height * (isMobile ? 0.36 : 0.38);
+          cachedCardTarget = {
+            cx: cx_card,
+            cy: targetApexY + R_card,
+            R: R_card,
+            valid: true,
+          };
+          return;
+        }
+      }
+      cachedCardTarget = {
+        cx: isMobile ? W * 0.5 : W * 0.75,
+        cy: isMobile ? H * 0.82 : H * 0.90,
+        R: isMobile ? Math.max(W * 0.75, 360) : Math.max(W * 0.38, 560),
+        valid: false,
+      };
+    };
 
     const handleMouseMove = (e: MouseEvent) => {
-      const rect = canvas.getBoundingClientRect();
+      if (W < 900) return; // Touch devices do not need continuous hover parallax calculations
       if (
-        e.clientX >= rect.left &&
-        e.clientX <= rect.right &&
-        e.clientY >= rect.top &&
-        e.clientY <= rect.bottom
+        e.clientX >= cachedCanvasLeft &&
+        e.clientX <= cachedCanvasRight &&
+        e.clientY >= cachedCanvasTop &&
+        e.clientY <= cachedCanvasBottom
       ) {
         isMouseInHero = true;
-        mouseX = e.clientX - rect.left;
-        mouseY = e.clientY - rect.top;
+        mouseX = e.clientX - cachedCanvasLeft;
+        mouseY = e.clientY - cachedCanvasTop;
 
         const nx = (mouseX - W / 2) / (W / 2);
         const ny = (mouseY - H / 2) / (H / 2);
@@ -741,70 +908,69 @@ export default function HeroGlobeExperience() {
     function setup() {
       if (!canvas) return;
       const heroParent = canvas.parentElement;
-      W = heroParent?.clientWidth || canvas.clientWidth || window.innerWidth;
-      H = heroParent?.clientHeight || canvas.clientHeight || window.innerHeight;
+      const nextW = heroParent?.clientWidth || canvas.clientWidth || window.innerWidth;
+      const nextH = heroParent?.clientHeight || canvas.clientHeight || window.innerHeight;
+      const isMob = nextW < 900;
 
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = nextW;
+      H = nextH;
+      // Cap DPR sensibly to eliminate 4x mobile GPU fill-rate overload while keeping edges sharp
+      dpr = Math.min(window.devicePixelRatio || 1, isMob ? 1.35 : 1.5);
       canvas.width = Math.floor(W * dpr);
       canvas.height = Math.floor(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+      updateCardTargetCache();
+
       if (!initialized) {
         initialized = true;
-        stars = Array.from({ length: 120 }, () => ({
+        stars = Array.from({ length: isMob ? 75 : 120 }, () => ({
           nx: Math.random(),
           ny: Math.random() * 0.85,
           r: Math.random() * 1.3 + 0.25,
           p: Math.random() * Math.PI * 2,
         }));
 
-        // -------------------------------------------------------------
-        // AUTOMATED GEODESIC TRIANGULAR MESH TOPOLOGY
-        // Interconnects each node with its 3-4 nearest spherical neighbours
-        // Guarantees continuous mesh coverage across Top Horizon & Globe
-        // with ZERO empty patches!
-        // -------------------------------------------------------------
-        const rad = Math.PI / 180;
-        const sphereCoords = ALL_NETWORK_NODES.map((n) => {
-          const lon = n.lon * rad;
-          const lat = n.lat * rad;
-          const cosLat = Math.cos(lat);
-          return {
-            x: cosLat * Math.sin(lon),
-            y: Math.sin(lat),
-            z: cosLat * Math.cos(lon),
-          };
+        // Precompute static continent, internal line, and grid unit-sphere caches
+        polyCaches = CONTINENT_POLYGONS.map((poly) => createPolyCache(poly));
+        internalCaches = CONTINENT_INTERNAL_LINES.map((line) => createPolyCache(line));
+
+        latCaches = LATITUDE_RINGS.map((latDeg) => {
+          const pts: [number, number][] = [];
+          for (let lonDeg = -180; lonDeg <= 180; lonDeg += 5) pts.push([lonDeg, latDeg]);
+          return createPolyCache(pts);
         });
+
+        lonCaches = LONGITUDE_MERIDIANS.map((lonDeg) => {
+          const pts: [number, number][] = [];
+          for (let latDeg = -75; latDeg <= 75; latDeg += 5) pts.push([lonDeg, latDeg]);
+          return createPolyCache(pts);
+        });
+
+        nodeUnitPts = ALL_NETWORK_NODES.map((n) => toUnitPoint(n.lon, n.lat));
 
         const edgeMap = new Set<string>();
         meshEdges = [];
-
-        // DENSE NETWORK MESH: Connects each node with 5-6 neighbours (max dist 0.40)
-        // Ensures EVERY node is interconnected and the mesh looks rich and cohesive
         const MAX_EDGE_DIST = 0.58;
 
         for (let i = 0; i < ALL_NETWORK_NODES.length; i++) {
-          const pA = sphereCoords[i];
+          const pA = nodeUnitPts[i];
           const dists: { j: number; d: number }[] = [];
 
           for (let j = 0; j < ALL_NETWORK_NODES.length; j++) {
             if (i === j) continue;
-            const pB = sphereCoords[j];
-            const dx = pA.x - pB.x;
-            const dy = pA.y - pB.y;
-            const dz = pA.z - pB.z;
+            const pB = nodeUnitPts[j];
+            const dx = pA.xb - pB.xb;
+            const dy = pA.yb - pB.yb;
+            const dz = pA.zb - pB.zb;
             const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (d < MAX_EDGE_DIST) {
-              dists.push({ j, d });
-            }
+            if (d < MAX_EDGE_DIST) dists.push({ j, d });
           }
 
           dists.sort((a, b) => a.d - b.d);
-          // Connect to 5-6 closest neighbours to guarantee a dense, unbroken mesh everywhere
           const kMax = Math.min(4, dists.length);
-          const closest = dists.slice(0, kMax);
-
-          for (const nb of closest) {
+          for (let m = 0; m < kMax; m++) {
+            const nb = dists[m];
             const a = Math.min(i, nb.j);
             const b = Math.max(i, nb.j);
             const key = `${a}-${b}`;
@@ -815,13 +981,9 @@ export default function HeroGlobeExperience() {
           }
         }
 
-        // -------------------------------------------------------------
-        // DENSE 3D AIR ARCS (Hyperbolic arches in the air across ALL points of the globe)
-        // -------------------------------------------------------------
         const airArcMap = new Set<string>();
         airArcs = [];
 
-        // 1. Curated strategic regional hub arcs
         GRAND_COMM_ARCS.forEach((arc) => {
           const a = Math.min(arc.from, arc.to);
           const b = Math.max(arc.from, arc.to);
@@ -829,38 +991,79 @@ export default function HeroGlobeExperience() {
           airArcs.push(arc);
         });
 
-        // 2. Programmatically generate LONG 3D network lines across the globe with LESS ARC
         for (let i = 0; i < ALL_NETWORK_NODES.length; i += 2) {
-          const pA = sphereCoords[i];
+          const pA = nodeUnitPts[i];
           const dists: { j: number; d: number }[] = [];
 
           for (let j = 0; j < ALL_NETWORK_NODES.length; j++) {
             if (i === j) continue;
-            const pB = sphereCoords[j];
-            const dx = pA.x - pB.x;
-            const dy = pA.y - pB.y;
-            const dz = pA.z - pB.z;
+            const pB = nodeUnitPts[j];
+            const dx = pA.xb - pB.xb;
+            const dy = pA.yb - pB.yb;
+            const dz = pA.zb - pB.zb;
             const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            // Long network lines spanning continents & oceans: d between 0.50 and 1.30
-            if (d >= 0.50 && d <= 1.30) {
-              dists.push({ j, d });
-            }
+            if (d >= 0.50 && d <= 1.30) dists.push({ j, d });
           }
 
           dists.sort((a, b) => a.d - b.d);
-          const targets = dists.slice(0, 2);
-          for (const nb of targets) {
+          const count = Math.min(2, dists.length);
+          for (let m = 0; m < count; m++) {
+            const nb = dists[m];
             const a = Math.min(i, nb.j);
             const b = Math.max(i, nb.j);
             const key = `${a}-${b}`;
             if (!airArcMap.has(key)) {
               airArcMap.add(key);
-              // LESS ARC: subtle, sleek atmospheric trajectory (0.035 to 0.055)
               const arcHeight = Math.min(0.055, Math.max(0.035, nb.d * 0.04));
               airArcs.push({ from: a, to: b, arcHeight });
             }
           }
         }
+
+        // Precompute all airArc step coordinates into unit-sphere caches
+        arcCaches = airArcs.map((arc) => {
+          const fromNode = ALL_NETWORK_NODES[arc.from];
+          const toNode = ALL_NETWORK_NODES[arc.to];
+          let dLon = toNode.lon - fromNode.lon;
+          if (dLon > 180) dLon -= 360;
+          if (dLon < -180) dLon += 360;
+
+          const steps = 22;
+          const nPts = steps + 1;
+          const xb = new Float32Array(nPts);
+          const yb = new Float32Array(nPts);
+          const zb = new Float32Array(nPts);
+          const height = arc.arcHeight || 0.045;
+
+          for (let sIdx = 0; sIdx <= steps; sIdx++) {
+            const k = sIdx / steps;
+            const lonK = fromNode.lon + dLon * k;
+            const latK = fromNode.lat + (toNode.lat - fromNode.lat) * k;
+            const altK = height * Math.sin(k * Math.PI);
+            const u = toUnitPoint(lonK, latK, altK);
+            xb[sIdx] = u.xb;
+            yb[sIdx] = u.yb;
+            zb[sIdx] = u.zb;
+          }
+
+          return {
+            xb,
+            yb,
+            zb,
+            px: new Float32Array(nPts),
+            py: new Float32Array(nPts),
+            pz: new Float32Array(nPts),
+          };
+        });
+      }
+
+      if (lastWireIsMobile !== isMob) {
+        lastWireIsMobile = isMob;
+        wireMesh = buildIndexedWireframeMesh(isMob ? 3.8 : 2.5, isMob ? 4.4 : 2.9);
+        const vLen = wireMesh.xb.length;
+        wirePx = new Float32Array(vLen);
+        wirePy = new Float32Array(vLen);
+        wirePz = new Float32Array(vLen);
       }
     }
 
@@ -870,31 +1073,15 @@ export default function HeroGlobeExperience() {
     function computeGeometry(t: number) {
       const isMobile = W < 900;
 
-      // Phase 1: Full-screen globe across the full banner
       const R_full = Math.max(W, H) * (isMobile ? 0.78 : 0.85);
       const cx_full = W * 0.5;
       const cy_full = H + R_full * 0.58;
 
-      // Target position: Half-globe emerging from the bottom boundary on the right side
-      const cardEl = document.querySelector('.hero-visual');
-      let cx_card = isMobile ? W * 0.5 : W * 0.75;
-      let R_card = isMobile ? Math.max(W * 0.75, 360) : Math.max(W * 0.38, 560);
-      let cy_card = isMobile ? H * 0.82 : H * 0.90;
-
-      if (cardEl && canvas) {
-        const heroRect = canvas.getBoundingClientRect();
-        const cRect = cardEl.getBoundingClientRect();
-        if (cRect.width > 50 && cRect.height > 50) {
-          cx_card = cRect.left - heroRect.left + cRect.width / 2;
-
-          R_card = isMobile
-            ? Math.max(cRect.width * 0.9, 360)
-            : Math.max(cRect.width * 1.15, 560);
-
-          const targetApexY = (cRect.top - heroRect.top) + cRect.height * (isMobile ? 0.36 : 0.38);
-          cy_card = targetApexY + R_card;
-        }
-      }
+      const cx_card = cachedCardTarget.cx || (isMobile ? W * 0.5 : W * 0.75);
+      const cy_card = cachedCardTarget.cy || (isMobile ? H * 0.82 : H * 0.90);
+      const R_card =
+        cachedCardTarget.R ||
+        (isMobile ? Math.max(W * 0.75, 360) : Math.max(W * 0.38, 560));
 
       if (forceSettleRef.current || prefersReducedMotion) {
         return {
@@ -926,8 +1113,7 @@ export default function HeroGlobeExperience() {
       } else if (t >= TRANSITION_START && t < TRANSITION_END) {
         if (!transitionTriggered) {
           transitionTriggered = true;
-          document.documentElement.classList.remove('intro-active');
-          document.body.classList.remove('intro-active');
+          updateCardTargetCache();
         }
 
         const startGeom = morphStart || { cx: cx_full, cy: cy_full, R: R_full };
@@ -947,8 +1133,6 @@ export default function HeroGlobeExperience() {
       } else {
         if (!transitionTriggered) {
           transitionTriggered = true;
-          document.documentElement.classList.remove('intro-active');
-          document.body.classList.remove('intro-active');
         }
         if (!forceSettleRef.current) {
           forceSettleRef.current = true;
@@ -965,8 +1149,8 @@ export default function HeroGlobeExperience() {
       }
     }
 
-    function state(t: number, isSettled: boolean) {
-      if (isSettled || forceSettleRef.current) {
+    function state(t: number, settled: boolean) {
+      if (settled || forceSettleRef.current) {
         return { rise: 1, net: 1, logo: 1, wave: 9999 };
       }
       return {
@@ -983,15 +1167,15 @@ export default function HeroGlobeExperience() {
       cx: number,
       cy: number,
       R: number,
-      isSettled: boolean
+      settled: boolean
     ) {
       const isMobile = W < 900;
-      const size = isSettled
+      const size = settled
         ? (isMobile ? 125 : 180)
         : Math.min(R * 0.32, 175);
 
       const apexY = cy - R;
-      const desiredRestY = isSettled
+      const desiredRestY = settled
         ? apexY - size - 10
         : apexY - size * 0.88;
 
@@ -999,35 +1183,79 @@ export default function HeroGlobeExperience() {
       const restY = Math.max(topSafeMargin, desiredRestY);
 
       const startY = apexY + size * 0.55;
-      const float = isSettled ? Math.sin(t * 1.5) * 6 : 0;
+      const float = settled ? Math.sin(t * 1.5) * 6 : 0;
       const y = startY + (restY - startY) * s.logo + float;
 
       return { x: cx - size / 2, y, size, c: { x: cx, y: y + size / 2 } };
     }
 
-    function draw(now: number) {
-      if (!running) return;
-      const t = Math.max(0, (now - startTime) / 1000);
+    let isVisible = true;
+    let isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
 
-      const activeCanvas = canvas;
-      if (!activeCanvas) return;
-      const heroParent = activeCanvas.parentElement;
-      const curW = heroParent?.clientWidth || activeCanvas.clientWidth || window.innerWidth;
-      const curH = heroParent?.clientHeight || activeCanvas.clientHeight || window.innerHeight;
-      if (Math.abs(curW - W) > 4 || Math.abs(curH - H) > 4) {
-        setup();
+    function projectCached(
+      cache: PolyCache,
+      cosRot: number,
+      sinRot: number,
+      cx: number,
+      cy: number,
+      R: number,
+      parX: number,
+      parY: number
+    ) {
+      const len = cache.xb.length;
+      const xbArr = cache.xb;
+      const ybArr = cache.yb;
+      const zbArr = cache.zb;
+      const pxArr = cache.px;
+      const pyArr = cache.py;
+      const pzArr = cache.pz;
+      for (let i = 0; i < len; i++) {
+        const xb = xbArr[i];
+        const yb = ybArr[i];
+        const zb = zbArr[i];
+        const x0 = xb * cosRot + zb * sinRot;
+        const z0 = zb * cosRot - xb * sinRot;
+        const y1 = yb * COS_PITCH - z0 * SIN_PITCH;
+        const z1 = yb * SIN_PITCH + z0 * COS_PITCH;
+        pxArr[i] = cx + x0 * R + parX;
+        pyArr[i] = cy - y1 * R + parY;
+        pzArr[i] = z1;
       }
+    }
+
+    function draw(now: number) {
+      if (!running || !isVisible || !isTabVisible) {
+        animId = 0;
+        return;
+      }
+
+      const t = Math.max(0, (now - startTime) / 1000);
+      const geom = computeGeometry(t);
+      const isMob = W < 900;
+
+      // Adaptive mobile pacing: 60fps during intro/morph, smooth ~30fps once settled on mobile
+      if (isMob && geom.isSettled && now - lastMobileDrawTime < 32) {
+        animId = requestAnimationFrame(draw);
+        return;
+      }
+      lastMobileDrawTime = now;
+
+      const dt = Math.min((now - prevFrameTime) / 1000, 0.05);
+      prevFrameTime = now;
 
       // Smooth mouse parallax lerp
       currentParallaxX += (targetParallaxX - currentParallaxX) * 0.08;
       currentParallaxY += (targetParallaxY - currentParallaxY) * 0.08;
 
-      const geom = computeGeometry(t);
       const s = state(t, geom.isSettled);
 
-      // Subtle rotation speed adjustment on mouse move
+      // Delta-time rotation keeps visual rotation speed identical across 30/60/120Hz displays
       const speedBoost = isMouseInHero ? (currentParallaxX / 14) * 0.0003 : 0;
-      rot += (geom.isSettled ? 0.0005 : 0.0004) + speedBoost;
+      const rotPerFrame = (geom.isSettled ? 0.0005 : 0.0004) + speedBoost;
+      rot += rotPerFrame * (dt * 60);
+
+      const cosRot = Math.cos(rot);
+      const sinRot = Math.sin(rot);
 
       ctx.clearRect(0, 0, W, H);
 
@@ -1039,30 +1267,38 @@ export default function HeroGlobeExperience() {
 
       const L = logoBox(s, t, geom.cx, geom.cy, geom.R, geom.isSettled);
 
-      const goldAmt = (p: { x: number; y: number }) => {
+      const goldAmt = (px: number, py: number) => {
         if (s.wave <= 0) return 0;
-        const d = Math.hypot(p.x - L.c.x, p.y - L.c.y);
+        const d = Math.hypot(px - L.c.x, py - L.c.y);
         return clamp((s.wave - d) / 160);
       };
 
-      const rimGold = goldAmt({ x: geom.cx, y: geom.cy - geom.R });
+      const rimGold = goldAmt(geom.cx, geom.cy - geom.R);
       const rimC = mix(BLUE, GOLD, rimGold * 0.7);
 
-      // 1. Twinkling Stars in background space
-      stars.forEach((st) => {
-        ctx.fillStyle = `rgba(200, 225, 255, ${
-          (0.28 + 0.38 * Math.sin(t * 2 + st.p)) * s.rise
-        })`;
+      // 1. Twinkling Stars in background space (batched into 3 twinkle opacity buckets)
+      const starBuckets: StarItem[][] = [[], [], []];
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        const tw = 0.5 + 0.5 * Math.sin(t * 2 + st.p);
+        const bIdx = tw < 0.33 ? 0 : tw < 0.66 ? 1 : 2;
+        starBuckets[bIdx].push(st);
+      }
+      const bucketAlphas = [0.22 * s.rise, 0.44 * s.rise, 0.64 * s.rise];
+      for (let bIdx = 0; bIdx < 3; bIdx++) {
+        const list = starBuckets[bIdx];
+        if (list.length === 0) continue;
+        ctx.fillStyle = `rgba(200,225,255,${bucketAlphas[bIdx].toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(
-          st.nx * W + currentParallaxX * 0.2,
-          st.ny * H - geom.lift + currentParallaxY * 0.2,
-          st.r,
-          0,
-          Math.PI * 2
-        );
+        for (let i = 0; i < list.length; i++) {
+          const st = list[i];
+          const sx = st.nx * W + currentParallaxX * 0.2;
+          const sy = st.ny * H - geom.lift + currentParallaxY * 0.2;
+          ctx.moveTo(sx + st.r, sy);
+          ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+        }
         ctx.fill();
-      });
+      }
 
       // 2. Soft Atmospheric Nebula Glow behind Earth
       const glowR = Math.min(geom.R * 0.55, Math.max(W, H) * 0.48);
@@ -1085,14 +1321,12 @@ export default function HeroGlobeExperience() {
 
       // 3. Rising Logo behind Earth (during intro rise only)
       if (!geom.isSettled && s.logo > 0 && s.logo < 0.9) {
-        const g = ctx.createRadialGradient(L.c.x, L.c.y, 0, L.c.x, L.c.y, Math.max(0, L.size));
-        g.addColorStop(0, rgba(GOLD, 0.4 * s.logo));
-        g.addColorStop(1, rgba(GOLD, 0));
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(L.c.x, L.c.y, Math.max(0, L.size), 0, Math.PI * 2);
-        ctx.fill();
-
+        if (goldSprite) {
+          const prevA = ctx.globalAlpha;
+          ctx.globalAlpha = introFade * 0.42 * s.logo;
+          ctx.drawImage(goldSprite, L.c.x - L.size, L.c.y - L.size, L.size * 2, L.size * 2);
+          ctx.globalAlpha = prevA;
+        }
         if (logoImg.complete && logoImg.naturalWidth > 0) {
           ctx.drawImage(logoImg, L.x, L.y, L.size, L.size);
         }
@@ -1122,9 +1356,9 @@ export default function HeroGlobeExperience() {
       ctx.save();
       ctx.beginPath();
       ctx.arc(geom.cx, geom.cy, Math.max(0, geom.R), 0, Math.PI * 2);
-      ctx.clip(); // Strictly confined to Earth globe surface
+      ctx.clip();
 
-      // Upper atmosphere haze wash inside top limb (matching reference image)
+      // Upper atmosphere haze wash inside top limb
       const apexHaze = ctx.createRadialGradient(
         geom.cx,
         geom.cy - geom.R,
@@ -1141,424 +1375,361 @@ export default function HeroGlobeExperience() {
       ctx.arc(geom.cx, geom.cy, Math.max(0, geom.R), 0, Math.PI * 2);
       ctx.fill();
 
-      // Project all network nodes in 3D for this frame
-      const projectedNodes = ALL_NETWORK_NODES.map((n) =>
-        project3D(
-          n.lon,
-          n.lat,
-          rot,
-          geom.cx,
-          geom.cy,
-          geom.R,
-          currentParallaxX,
-          currentParallaxY
-        )
-      );
-
-      // Node Mouse Proximity Calculation (Interactive Hover Brightening)
+      // Project all network nodes once using cached unit-sphere coordinates
+      const nCount = nodeUnitPts.length;
       const hoverRadius = 130;
-      const nodeProximities = projectedNodes.map((p) => {
-        if (!isMouseInHero || p.z <= 0) return 0;
-        const dist = Math.hypot(p.x - mouseX, p.y - mouseY);
-        return dist < hoverRadius ? Math.pow(1 - dist / hoverRadius, 1.4) : 0;
-      });
+      for (let i = 0; i < nCount; i++) {
+        const u = nodeUnitPts[i];
+        const x0 = u.xb * cosRot + u.zb * sinRot;
+        const z0 = u.zb * cosRot - u.xb * sinRot;
+        const y1 = u.yb * COS_PITCH - z0 * SIN_PITCH;
+        const z1 = u.yb * SIN_PITCH + z0 * COS_PITCH;
+        const px = geom.cx + x0 * geom.R + currentParallaxX;
+        const py = geom.cy - y1 * geom.R + currentParallaxY;
+        nodePx[i] = px;
+        nodePy[i] = py;
+        nodePz[i] = z1;
+        nodeFadeArr[i] = clamp(z1 / 0.18);
 
-      // --- 5A. Planetary Latitude & Longitude Matrix Lines (Subtle light cyber grid) ---
-      LATITUDE_RINGS.forEach((latDeg) => {
-        ctx.beginPath();
+        if (!isMob && isMouseInHero && z1 > 0) {
+          const dist = Math.hypot(px - mouseX, py - mouseY);
+          nodeProxArr[i] = dist < hoverRadius ? Math.pow(1 - dist / hoverRadius, 1.4) : 0;
+        } else {
+          nodeProxArr[i] = 0;
+        }
+      }
+
+      // --- 5A. Planetary Latitude & Longitude Matrix Lines (batched) ---
+      ctx.beginPath();
+      for (let rIdx = 0; rIdx < latCaches.length; rIdx++) {
+        const c = latCaches[rIdx];
+        projectCached(c, cosRot, sinRot, geom.cx, geom.cy, geom.R, currentParallaxX, currentParallaxY);
         let started = false;
-        for (let lonDeg = -180; lonDeg <= 180; lonDeg += 5) {
-          const p = project3D(
-            lonDeg,
-            latDeg,
-            rot,
-            geom.cx,
-            geom.cy,
-            geom.R,
-            currentParallaxX,
-            currentParallaxY
-          );
-          if (p.z > 0.04) {
+        for (let i = 0; i < c.px.length; i++) {
+          if (c.pz[i] > 0.04) {
             if (!started) {
-              ctx.moveTo(p.x, p.y);
+              ctx.moveTo(c.px[i], c.py[i]);
               started = true;
             } else {
-              ctx.lineTo(p.x, p.y);
+              ctx.lineTo(c.px[i], c.py[i]);
             }
           } else {
             started = false;
           }
         }
-        ctx.strokeStyle = rgba(BLUE, 0.06 * s.rise);
-        ctx.lineWidth = 0.45;
-        ctx.stroke();
-      });
-
-      LONGITUDE_MERIDIANS.forEach((lonDeg) => {
-        ctx.beginPath();
+      }
+      for (let mIdx = 0; mIdx < lonCaches.length; mIdx++) {
+        const c = lonCaches[mIdx];
+        projectCached(c, cosRot, sinRot, geom.cx, geom.cy, geom.R, currentParallaxX, currentParallaxY);
         let started = false;
-        for (let latDeg = -75; latDeg <= 75; latDeg += 5) {
-          const p = project3D(
-            lonDeg,
-            latDeg,
-            rot,
-            geom.cx,
-            geom.cy,
-            geom.R,
-            currentParallaxX,
-            currentParallaxY
-          );
-          if (p.z > 0.04) {
+        for (let i = 0; i < c.px.length; i++) {
+          if (c.pz[i] > 0.04) {
             if (!started) {
-              ctx.moveTo(p.x, p.y);
+              ctx.moveTo(c.px[i], c.py[i]);
               started = true;
             } else {
-              ctx.lineTo(p.x, p.y);
+              ctx.lineTo(c.px[i], c.py[i]);
             }
           } else {
             started = false;
           }
         }
-        ctx.strokeStyle = rgba(BLUE, 0.06 * s.rise);
-        ctx.lineWidth = 0.45;
-        ctx.stroke();
-      });
+      }
+      ctx.strokeStyle = rgba(BLUE, 0.06 * s.rise);
+      ctx.lineWidth = 0.45;
+      ctx.stroke();
 
-      // --- 5B0. DRY AREA LANDMASS LUMINOUS HIGHLIGHT ---
-      // Fills continents with a bright, subtle electric cyan wash to highlight dry land
-      CONTINENT_POLYGONS.forEach((poly) => {
+      // --- 5B0 & 5B. CONTINENT FILL & LUMINOUS OUTLINES (single projection pass!) ---
+      ctx.fillStyle = rgba(MAP_ELECTRIC, 0.08 * s.rise);
+      for (let pIdx = 0; pIdx < polyCaches.length; pIdx++) {
+        const c = polyCaches[pIdx];
+        projectCached(c, cosRot, sinRot, geom.cx, geom.cy, geom.R, currentParallaxX, currentParallaxY);
         let allFront = true;
-        for (let i = 0; i < poly.length; i++) {
-          const pt = project3D(
-            poly[i][0],
-            poly[i][1],
-            rot,
-            geom.cx,
-            geom.cy,
-            geom.R,
-            currentParallaxX,
-            currentParallaxY
-          );
-          if (pt.z <= 0.04) {
+        for (let i = 0; i < c.pz.length; i++) {
+          if (c.pz[i] <= 0.04) {
             allFront = false;
             break;
           }
         }
         if (allFront) {
           ctx.beginPath();
-          for (let i = 0; i < poly.length; i++) {
-            const pt = project3D(
-              poly[i][0],
-              poly[i][1],
-              rot,
-              geom.cx,
-              geom.cy,
-              geom.R,
-              currentParallaxX,
-              currentParallaxY
-            );
-            if (i === 0) ctx.moveTo(pt.x, pt.y);
-            else ctx.lineTo(pt.x, pt.y);
+          for (let i = 0; i < c.px.length; i++) {
+            if (i === 0) ctx.moveTo(c.px[i], c.py[i]);
+            else ctx.lineTo(c.px[i], c.py[i]);
           }
           ctx.closePath();
-          ctx.fillStyle = rgba(MAP_ELECTRIC, 0.08 * s.rise);
           ctx.fill();
         }
-      });
+      }
 
-      // --- 5B. CONTINENT WORLD MAP OUTLINES (Bright, luminous vector lines) ---
-      CONTINENT_POLYGONS.forEach((poly) => {
-        ctx.beginPath();
-        let started = false;
-        for (let i = 0; i < poly.length; i++) {
-          const pt = project3D(
-            poly[i][0],
-            poly[i][1],
-            rot,
-            geom.cx,
-            geom.cy,
-            geom.R,
-            currentParallaxX,
-            currentParallaxY
-          );
-          if (pt.z > 0.02) {
-            if (!started) {
-              ctx.moveTo(pt.x, pt.y);
-              started = true;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          } else {
-            started = false;
-          }
-        }
-        ctx.strokeStyle = rgba(MAP_BRIGHT_CYAN, 0.88 * s.rise);
-        ctx.lineWidth = 1.35;
-        ctx.shadowColor = rgba(MAP_BRIGHT_CYAN, 0.90);
-        ctx.shadowBlur = 8;
-        ctx.stroke();
-      });
-      ctx.shadowBlur = 0;
-
-      // --- 5B2. CONTINENT INTERNAL DETAIL LINES (Rivers, Mountain Ridges, Regional Borders) ---
-      CONTINENT_INTERNAL_LINES.forEach((line) => {
-        ctx.beginPath();
-        let started = false;
-        for (let i = 0; i < line.length; i++) {
-          const pt = project3D(
-            line[i][0],
-            line[i][1],
-            rot,
-            geom.cx,
-            geom.cy,
-            geom.R,
-            currentParallaxX,
-            currentParallaxY
-          );
-          if (pt.z > 0.02) {
-            if (!started) {
-              ctx.moveTo(pt.x, pt.y);
-              started = true;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          } else {
-            started = false;
-          }
-        }
-        ctx.strokeStyle = rgba(MAP_BRIGHT_CYAN, 0.52 * s.rise);
-        ctx.lineWidth = 0.85;
-        ctx.stroke();
-      });
-
-      // --- 5B3. CONTINENT INTERNAL WIREFRAME LATTICE (Small delicate detailing lines) ---
-      // Fills all continents with intricate high-tech faceted holographic mesh
+      // Batched continent outlines with dual-stroke glow (replaces expensive shadowBlur!)
       ctx.beginPath();
-      for (let i = 0; i < MAP_SMALL_LINES.length; i++) {
-        const seg = MAP_SMALL_LINES[i];
-        const p1 = project3D(
-          seg[0][0],
-          seg[0][1],
-          rot,
-          geom.cx,
-          geom.cy,
-          geom.R,
-          currentParallaxX,
-          currentParallaxY
-        );
-        if (p1.z > 0.02) {
-          const p2 = project3D(
-            seg[1][0],
-            seg[1][1],
-            rot,
-            geom.cx,
-            geom.cy,
-            geom.R,
-            currentParallaxX,
-            currentParallaxY
-          );
-          if (p2.z > 0.02) {
-            ctx.moveTo(p1.x, p1.y);
-            ctx.lineTo(p2.x, p2.y);
+      for (let pIdx = 0; pIdx < polyCaches.length; pIdx++) {
+        const c = polyCaches[pIdx];
+        let started = false;
+        for (let i = 0; i < c.px.length; i++) {
+          if (c.pz[i] > 0.02) {
+            if (!started) {
+              ctx.moveTo(c.px[i], c.py[i]);
+              started = true;
+            } else {
+              ctx.lineTo(c.px[i], c.py[i]);
+            }
+          } else {
+            started = false;
           }
         }
       }
-      ctx.strokeStyle = rgba(MAP_BRIGHT_CYAN, 0.40 * s.rise);
-      ctx.lineWidth = 0.55;
+      ctx.strokeStyle = rgba(MAP_BRIGHT_CYAN, 0.22 * s.rise);
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+      ctx.strokeStyle = rgba(MAP_BRIGHT_CYAN, 0.88 * s.rise);
+      ctx.lineWidth = 1.35;
       ctx.stroke();
 
-      // --- 5C. Extensive Polygonal Mesh Topology (Dense, Light, Low Opacity) ---
-      // Covers Top of Globe & Continents with ZERO empty patches!
-      meshEdges.forEach((edge) => {
-        const p1 = projectedNodes[edge.from];
-        const p2 = projectedNodes[edge.to];
-
-        if (p1.z > 0 && p2.z > 0) {
-          const lineFade = Math.min(p1.fade, p2.fade) * s.rise;
-          if (lineFade <= 0.02) return;
-
-          const mx = (p1.x + p2.x) / 2;
-          const my = (p1.y + p2.y) / 2;
-          const g = goldAmt({ x: mx, y: my });
-          const baseColor = mix(BLUE, GOLD, g);
-
-          const prox1 = nodeProximities[edge.from] || 0;
-          const prox2 = nodeProximities[edge.to] || 0;
-          const maxProx = Math.max(prox1, prox2);
-
-          // Delicate fine mesh lines with reduced opacity as requested
-          ctx.strokeStyle = rgba(baseColor, (0.11 + maxProx * 0.18) * lineFade);
-          ctx.lineWidth = 0.45 + maxProx * 0.30;
-          ctx.shadowBlur = 0;
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.stroke();
+      // --- 5B2. CONTINENT INTERNAL DETAIL LINES (batched single stroke) ---
+      ctx.beginPath();
+      for (let lIdx = 0; lIdx < internalCaches.length; lIdx++) {
+        const c = internalCaches[lIdx];
+        projectCached(c, cosRot, sinRot, geom.cx, geom.cy, geom.R, currentParallaxX, currentParallaxY);
+        let started = false;
+        for (let i = 0; i < c.px.length; i++) {
+          if (c.pz[i] > 0.02) {
+            if (!started) {
+              ctx.moveTo(c.px[i], c.py[i]);
+              started = true;
+            } else {
+              ctx.lineTo(c.px[i], c.py[i]);
+            }
+          } else {
+            started = false;
+          }
         }
-      });
-      ctx.shadowBlur = 0;
+      }
+      ctx.strokeStyle = rgba(MAP_BRIGHT_CYAN, 0.52 * s.rise);
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
 
-      // --- 5D. Network Nodes: Light Points Emitting Radiating Light Beams ---
-      projectedNodes.forEach((p, i) => {
-        if (p.z <= 0.02) return;
+      // --- 5B3. CONTINENT INTERNAL WIREFRAME LATTICE (indexed vertices projected once!) ---
+      if (wireMesh) {
+        const wXb = wireMesh.xb;
+        const wYb = wireMesh.yb;
+        const wZb = wireMesh.zb;
+        const vCount = wXb.length;
+        for (let i = 0; i < vCount; i++) {
+          const xb = wXb[i];
+          const yb = wYb[i];
+          const zb = wZb[i];
+          const x0 = xb * cosRot + zb * sinRot;
+          const z0 = zb * cosRot - xb * sinRot;
+          const y1 = yb * COS_PITCH - z0 * SIN_PITCH;
+          const z1 = yb * SIN_PITCH + z0 * COS_PITCH;
+          wirePx[i] = geom.cx + x0 * geom.R + currentParallaxX;
+          wirePy[i] = geom.cy - y1 * geom.R + currentParallaxY;
+          wirePz[i] = z1;
+        }
+
+        const edges = wireMesh.edges;
+        ctx.beginPath();
+        for (let i = 0; i < edges.length; i += 2) {
+          const a = edges[i];
+          const b = edges[i + 1];
+          if (wirePz[a] > 0.02 && wirePz[b] > 0.02) {
+            ctx.moveTo(wirePx[a], wirePy[a]);
+            ctx.lineTo(wirePx[b], wirePy[b]);
+          }
+        }
+        ctx.strokeStyle = rgba(MAP_BRIGHT_CYAN, 0.40 * s.rise);
+        ctx.lineWidth = 0.55;
+        ctx.stroke();
+      }
+
+      // --- 5C. Extensive Polygonal Mesh Topology (batched by color/hover buckets) ---
+      const cyanMesh: number[] = [];
+      const goldMesh: number[] = [];
+      const hotMesh: number[] = [];
+      for (let i = 0; i < meshEdges.length; i++) {
+        const edge = meshEdges[i];
+        const a = edge.from;
+        const b = edge.to;
+        if (nodePz[a] > 0 && nodePz[b] > 0) {
+          const lineFade = Math.min(nodeFadeArr[a], nodeFadeArr[b]) * s.rise;
+          if (lineFade <= 0.02) continue;
+          const maxProx = Math.max(nodeProxArr[a], nodeProxArr[b]);
+          if (maxProx > 0.15) {
+            hotMesh.push(nodePx[a], nodePy[a], nodePx[b], nodePy[b]);
+          } else {
+            const mx = (nodePx[a] + nodePx[b]) * 0.5;
+            const my = (nodePy[a] + nodePy[b]) * 0.5;
+            const g = goldAmt(mx, my);
+            if (g > 0.5) goldMesh.push(nodePx[a], nodePy[a], nodePx[b], nodePy[b]);
+            else cyanMesh.push(nodePx[a], nodePy[a], nodePx[b], nodePy[b]);
+          }
+        }
+      }
+      if (cyanMesh.length > 0) {
+        ctx.beginPath();
+        for (let i = 0; i < cyanMesh.length; i += 4) {
+          ctx.moveTo(cyanMesh[i], cyanMesh[i + 1]);
+          ctx.lineTo(cyanMesh[i + 2], cyanMesh[i + 3]);
+        }
+        ctx.strokeStyle = rgba(BLUE, 0.12 * s.rise);
+        ctx.lineWidth = 0.48;
+        ctx.stroke();
+      }
+      if (goldMesh.length > 0) {
+        ctx.beginPath();
+        for (let i = 0; i < goldMesh.length; i += 4) {
+          ctx.moveTo(goldMesh[i], goldMesh[i + 1]);
+          ctx.lineTo(goldMesh[i + 2], goldMesh[i + 3]);
+        }
+        ctx.strokeStyle = rgba(GOLD, 0.14 * s.rise);
+        ctx.lineWidth = 0.52;
+        ctx.stroke();
+      }
+      if (hotMesh.length > 0) {
+        ctx.beginPath();
+        for (let i = 0; i < hotMesh.length; i += 4) {
+          ctx.moveTo(hotMesh[i], hotMesh[i + 1]);
+          ctx.lineTo(hotMesh[i + 2], hotMesh[i + 3]);
+        }
+        ctx.strokeStyle = rgba(GOLD, 0.28 * s.rise);
+        ctx.lineWidth = 0.72;
+        ctx.stroke();
+      }
+
+      // --- 5D. Network Nodes: Offscreen Sprite Blits (0 radial gradient allocations, 0 shadowBlur!) ---
+      const baseAlpha = ctx.globalAlpha;
+      for (let i = 0; i < nCount; i++) {
+        if (nodePz[i] <= 0.02) continue;
+        const nodeFade = nodeFadeArr[i] * s.rise;
+        if (nodeFade <= 0.02) continue;
+
+        const px = nodePx[i];
+        const py = nodePy[i];
         const node = ALL_NETWORK_NODES[i];
-        const nodeFade = p.fade * s.rise;
-        if (nodeFade <= 0.02) return;
-
-        const g = goldAmt({ x: p.x, y: p.y });
-        const baseColor = mix(MAP_BRIGHT_CYAN, GOLD, g);
-        const prox = nodeProximities[i] || 0;
-        const nodeColor = prox > 0.2 ? mix(baseColor, [255, 255, 240], prox) : baseColor;
-
-        // Dynamic light breathing pulse for optical beacon effect
+        const g = goldAmt(px, py);
+        const prox = nodeProxArr[i];
         const tPulse = 1 + 0.12 * Math.sin(t * 3.2 + i * 0.55);
 
         if (node.isMajor) {
-          // Major Hubs: Intense light point emitting a wide radiant light beam
           const sz = (node.size * (1 + g * 0.25) + prox * 1.6) * tPulse;
           const lightRadius = sz * 4.6;
-
-          // 1. Soft radiating light emission field (radial gradient)
-          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, lightRadius);
-          grad.addColorStop(0, rgba([255, 255, 255], 0.95 * nodeFade));
-          grad.addColorStop(0.20, rgba(nodeColor, (0.75 + prox * 0.20) * nodeFade));
-          grad.addColorStop(0.55, rgba(nodeColor, (0.24 + prox * 0.15) * nodeFade));
-          grad.addColorStop(1, rgba(nodeColor, 0));
-
-          ctx.fillStyle = grad;
+          if (cyanSprite && g < 0.95) {
+            ctx.globalAlpha = baseAlpha * nodeFade * (1 - g);
+            ctx.drawImage(cyanSprite, px - lightRadius, py - lightRadius, lightRadius * 2, lightRadius * 2);
+          }
+          if (goldSprite && g > 0.05) {
+            ctx.globalAlpha = baseAlpha * nodeFade * g;
+            ctx.drawImage(goldSprite, px - lightRadius, py - lightRadius, lightRadius * 2, lightRadius * 2);
+          }
+          ctx.globalAlpha = baseAlpha;
+          ctx.fillStyle = rgba([255, 255, 255], nodeFade);
           ctx.beginPath();
-          ctx.arc(p.x, p.y, lightRadius, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 2. Glowing circular body
-          ctx.fillStyle = rgba(nodeColor, (0.92 + prox * 0.08) * nodeFade);
-          ctx.shadowColor = rgba(nodeColor, 1.0);
-          ctx.shadowBlur = 12 + prox * 10;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, sz * 1.15, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 3. Bright incandescent pure white emitter core
-          ctx.fillStyle = rgba([255, 255, 255], 1.0 * nodeFade);
-          ctx.shadowColor = '#ffffff';
-          ctx.shadowBlur = 6;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, sz * 0.65, 0, Math.PI * 2);
+          ctx.arc(px, py, sz * 0.65, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Regular Network Node: Radiant light point emitting light
           const sz = (node.size + prox * 1.0) * tPulse;
           const lightRadius = sz * 3.2;
-
-          // Radiating light emission
-          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, lightRadius);
-          grad.addColorStop(0, rgba([255, 255, 255], 0.92 * nodeFade));
-          grad.addColorStop(0.35, rgba(nodeColor, (0.55 + prox * 0.20) * nodeFade));
-          grad.addColorStop(1, rgba(nodeColor, 0));
-
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, lightRadius, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Bright white center dot
+          if (cyanSprite && g < 0.95) {
+            ctx.globalAlpha = baseAlpha * nodeFade * (1 - g) * 0.85;
+            ctx.drawImage(cyanSprite, px - lightRadius, py - lightRadius, lightRadius * 2, lightRadius * 2);
+          }
+          if (goldSprite && g > 0.05) {
+            ctx.globalAlpha = baseAlpha * nodeFade * g * 0.85;
+            ctx.drawImage(goldSprite, px - lightRadius, py - lightRadius, lightRadius * 2, lightRadius * 2);
+          }
+          ctx.globalAlpha = baseAlpha;
           ctx.fillStyle = rgba([255, 255, 255], 0.98 * nodeFade);
           ctx.beginPath();
-          ctx.arc(p.x, p.y, sz * 0.55, 0, Math.PI * 2);
+          ctx.arc(px, py, sz * 0.55, 0, Math.PI * 2);
           ctx.fill();
         }
-      });
-      ctx.shadowBlur = 0;
+      }
+      ctx.globalAlpha = baseAlpha;
 
       ctx.restore(); // End clipping inside Earth body
 
       // -------------------------------------------------------------
       // 6. LONG 3D NETWORK LINES WITH LOW ARC HEIGHT & MOVING DOTS
-      // Spans gracefully across continents and oceans hugging the globe
       // -------------------------------------------------------------
-      airArcs.forEach((arc) => {
-        const fromNode = ALL_NETWORK_NODES[arc.from];
-        const toNode = ALL_NETWORK_NODES[arc.to];
-        const p1 = projectedNodes[arc.from];
-        const p2 = projectedNodes[arc.to];
+      const cyanArcMidPts: number[] = [];
+      const goldArcMidPts: number[] = [];
+      const cyanArcPaths: number[][] = [];
+      const goldArcPaths: number[][] = [];
 
-        if (p1.z > -0.15 || p2.z > -0.15) {
-          let dLon = toNode.lon - fromNode.lon;
-          if (dLon > 180) dLon -= 360;
-          if (dLon < -180) dLon += 360;
+      for (let aIdx = 0; aIdx < arcCaches.length; aIdx++) {
+        const arc = airArcs[aIdx];
+        if (nodePz[arc.from] <= -0.15 && nodePz[arc.to] <= -0.15) continue;
+        const ac = arcCaches[aIdx];
+        projectCached(ac, cosRot, sinRot, geom.cx, geom.cy, geom.R, currentParallaxX, currentParallaxY);
+        const midIdx = 11; // steps / 2
+        if (ac.pz[midIdx] <= -0.1) continue;
 
-          const steps = 22;
-          const arcPts: { x: number; y: number; z: number; fade: number }[] = [];
-          const height = arc.arcHeight || 0.045;
+        const g = goldAmt(ac.px[midIdx], ac.py[midIdx]);
+        const maxProx = Math.max(nodeProxArr[arc.from], nodeProxArr[arc.to]);
+        const isGoldOrHot = g > 0.45 || maxProx > 0.15;
 
-          for (let sIdx = 0; sIdx <= steps; sIdx++) {
-            const k = sIdx / steps;
-            const lonK = fromNode.lon + dLon * k;
-            const latK = fromNode.lat + (toNode.lat - fromNode.lat) * k;
-            const altK = height * Math.sin(k * Math.PI);
-            const pt = project3D(
-              lonK,
-              latK,
-              rot,
-              geom.cx,
-              geom.cy,
-              geom.R,
-              currentParallaxX,
-              currentParallaxY,
-              altK
-            );
-            arcPts.push(pt);
-          }
-
-          const midPt = arcPts[Math.floor(steps / 2)];
-          if (midPt.z <= -0.1) return;
-
-          const g = goldAmt({ x: midPt.x, y: midPt.y });
-          const baseColor = mix(MAP_BRIGHT_CYAN, GOLD, g);
-          const prox1 = nodeProximities[arc.from] || 0;
-          const prox2 = nodeProximities[arc.to] || 0;
-          const maxProx = Math.max(prox1, prox2);
-
-          ctx.strokeStyle = rgba(
-            maxProx > 0.15 ? [255, 235, 140] : baseColor,
-            (0.55 + maxProx * 0.25) * s.rise
-          );
-          ctx.lineWidth = 0.90 + maxProx * 0.4;
-          ctx.shadowColor = rgba(baseColor, 0.85);
-          ctx.shadowBlur = 5;
-
-          ctx.beginPath();
-          let started = false;
-          for (let i = 0; i < arcPts.length; i++) {
-            const p = arcPts[i];
-            if (p.z > -0.08) {
-              if (!started) {
-                ctx.moveTo(p.x, p.y);
-                started = true;
-              } else {
-                ctx.lineTo(p.x, p.y);
-              }
-            } else {
-              started = false;
-            }
-          }
-          ctx.stroke();
-
-          // Satellite / Relay circular dot perched at the summit in space
-          if (midPt.z > 0.04) {
-            ctx.fillStyle = rgba([255, 255, 255], 0.90 * s.rise);
-            ctx.shadowColor = rgba(baseColor, 1);
-            ctx.shadowBlur = 5;
-            ctx.beginPath();
-            ctx.arc(midPt.x, midPt.y, 1.4, 0, Math.PI * 2);
-            ctx.fill();
+        const segCoords: number[] = [];
+        let hasValid = false;
+        let prevValid = false;
+        for (let i = 0; i < ac.px.length; i++) {
+          if (ac.pz[i] > -0.08) {
+            segCoords.push(prevValid ? 1 : 0, ac.px[i], ac.py[i]);
+            prevValid = true;
+            hasValid = true;
+          } else {
+            prevValid = false;
           }
         }
-      });
-      ctx.shadowBlur = 0;
+        if (hasValid) {
+          if (isGoldOrHot) goldArcPaths.push(segCoords);
+          else cyanArcPaths.push(segCoords);
+        }
 
-      // Continuous Data Pulses travelling along 3D Space Arcs (Moving dots)
-      if (s.net > 0.70 && Math.random() < 0.45) {
+        if (ac.pz[midIdx] > 0.04) {
+          if (isGoldOrHot) goldArcMidPts.push(ac.px[midIdx], ac.py[midIdx]);
+          else cyanArcMidPts.push(ac.px[midIdx], ac.py[midIdx]);
+        }
+      }
+
+      const strokeArcBatch = (paths: number[][], col: number[]) => {
+        if (paths.length === 0) return;
+        ctx.beginPath();
+        for (let p = 0; p < paths.length; p++) {
+          const coords = paths[p];
+          for (let i = 0; i < coords.length; i += 3) {
+            if (coords[i] === 0) ctx.moveTo(coords[i + 1], coords[i + 2]);
+            else ctx.lineTo(coords[i + 1], coords[i + 2]);
+          }
+        }
+        ctx.strokeStyle = rgba(col, 0.18 * s.rise);
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.strokeStyle = rgba(col, 0.58 * s.rise);
+        ctx.lineWidth = 0.95;
+        ctx.stroke();
+      };
+
+      strokeArcBatch(cyanArcPaths, MAP_BRIGHT_CYAN);
+      strokeArcBatch(goldArcPaths, GOLD);
+
+      if (cyanArcMidPts.length > 0 || goldArcMidPts.length > 0) {
+        ctx.fillStyle = rgba([255, 255, 255], 0.90 * s.rise);
+        ctx.beginPath();
+        for (let i = 0; i < cyanArcMidPts.length; i += 2) {
+          ctx.moveTo(cyanArcMidPts[i] + 1.4, cyanArcMidPts[i + 1]);
+          ctx.arc(cyanArcMidPts[i], cyanArcMidPts[i + 1], 1.4, 0, Math.PI * 2);
+        }
+        for (let i = 0; i < goldArcMidPts.length; i += 2) {
+          ctx.moveTo(goldArcMidPts[i] + 1.4, goldArcMidPts[i + 1]);
+          ctx.arc(goldArcMidPts[i], goldArcMidPts[i + 1], 1.4, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+
+      // Continuous Data Pulses travelling along 3D Space Arcs
+      if (s.net > 0.70 && pulses.length < (isMob ? 12 : 24) && Math.random() < 0.45) {
         if (airArcs.length) {
           pulses.push({
             arcIdx: Math.floor(Math.random() * airArcs.length),
@@ -1567,10 +1738,12 @@ export default function HeroGlobeExperience() {
         }
       }
 
-      pulses = pulses.filter((p) => (p.u += 0.015) < 1);
-      pulses.forEach((pulse) => {
+      const pulseStep = 0.015 * (dt * 60);
+      pulses = pulses.filter((p) => (p.u += pulseStep) < 1);
+      for (let i = 0; i < pulses.length; i++) {
+        const pulse = pulses[i];
         const arc = airArcs[pulse.arcIdx];
-        if (!arc) return;
+        if (!arc) continue;
         const fromNode = ALL_NETWORK_NODES[arc.from];
         const toNode = ALL_NETWORK_NODES[arc.to];
 
@@ -1585,7 +1758,8 @@ export default function HeroGlobeExperience() {
         const pPulse = project3D(
           lonU,
           latU,
-          rot,
+          cosRot,
+          sinRot,
           geom.cx,
           geom.cy,
           geom.R,
@@ -1595,35 +1769,31 @@ export default function HeroGlobeExperience() {
         );
 
         if (pPulse.z > -0.06) {
-          const g = goldAmt({ x: pPulse.x, y: pPulse.y });
-          const c = mix([150, 235, 255], GOLD, g);
-
-          // Moving dot: bright glowing halo with pure white core
-          ctx.fillStyle = rgba(c, 0.95);
-          ctx.shadowColor = rgba(c, 1);
-          ctx.shadowBlur = 10;
-          ctx.beginPath();
-          ctx.arc(pPulse.x, pPulse.y, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-
+          const g = goldAmt(pPulse.x, pPulse.y);
+          const sprite = g > 0.5 ? goldSprite : cyanSprite;
+          if (sprite) {
+            ctx.drawImage(sprite, pPulse.x - 6, pPulse.y - 6, 12, 12);
+          }
           ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
           ctx.beginPath();
-          ctx.arc(pPulse.x, pPulse.y, 1.2, 0, Math.PI * 2);
+          ctx.arc(pPulse.x, pPulse.y, 1.3, 0, Math.PI * 2);
           ctx.fill();
         }
-      });
-      ctx.shadowBlur = 0;
+      }
 
-      // 7. Luminous Golden Horizon Rim Corona
-      // Seamlessly covers from the far left horizon all the way over the apex down the far right side!
+      // 7. Luminous Golden Horizon Rim Corona (multi-layer smooth strokes without software shadowBlur)
       const rimAngle = Math.PI * 0.55;
       const coronaColor = geom.isSettled ? GOLD : mix(BLUE, GOLD, rimGold * 0.7);
+      ctx.lineCap = 'round';
+      // Wide soft outer corona halo
+      ctx.strokeStyle = rgba(coronaColor, 0.14 * s.rise);
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.arc(geom.cx, geom.cy, Math.max(0, geom.R + 2), -Math.PI / 2 - rimAngle, -Math.PI / 2 + rimAngle);
+      ctx.stroke();
       for (let i = 0; i < 4; i++) {
         ctx.strokeStyle = rgba(coronaColor, (0.55 - i * 0.11) * s.rise);
         ctx.lineWidth = 2.0 + i * 2.8;
-        ctx.shadowColor = rgba(coronaColor, 0.9);
-        ctx.shadowBlur = 18 + i * 8;
-        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.arc(
           geom.cx,
@@ -1634,29 +1804,18 @@ export default function HeroGlobeExperience() {
         );
         ctx.stroke();
       }
-      ctx.shadowBlur = 0;
-      ctx.shadowBlur = 0;
 
       // 8. DCS Logo & Golden Glow in Hero / Settled State
       if (geom.isSettled || s.logo >= 0.9) {
-        const g = ctx.createRadialGradient(
-          L.c.x,
-          L.c.y,
-          0,
-          L.c.x,
-          L.c.y,
-          Math.max(0, L.size * 0.85)
-        );
         const glowA =
           0.42 * s.logo * (geom.isSettled ? 0.88 + 0.12 * Math.sin(t * 2) : 1);
-        g.addColorStop(0, rgba(GOLD, glowA));
-        g.addColorStop(0.5, rgba(GOLD, glowA * 0.35));
-        g.addColorStop(1, rgba(GOLD, 0));
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(L.c.x, L.c.y, Math.max(0, L.size * 0.85), 0, Math.PI * 2);
-        ctx.fill();
-
+        if (goldSprite) {
+          const rLogo = Math.max(0, L.size * 0.85);
+          const prevA = ctx.globalAlpha;
+          ctx.globalAlpha = introFade * glowA * 1.15;
+          ctx.drawImage(goldSprite, L.c.x - rLogo, L.c.y - rLogo, rLogo * 2, rLogo * 2);
+          ctx.globalAlpha = prevA;
+        }
         if (logoImg.complete && logoImg.naturalWidth > 0) {
           ctx.drawImage(logoImg, L.x, L.y, L.size, L.size);
         }
@@ -1686,7 +1845,7 @@ export default function HeroGlobeExperience() {
       ctx.restore();
       ctx.globalAlpha = 1.0;
 
-      if (running && isVisible) {
+      if (running && isVisible && isTabVisible) {
         animId = requestAnimationFrame(draw);
       } else {
         animId = 0;
@@ -1694,10 +1853,36 @@ export default function HeroGlobeExperience() {
     }
 
     setup();
-    window.addEventListener('resize', setup);
+    let resizeTimer: NodeJS.Timeout | null = null;
+    const handleResize = () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(setup, 100);
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
 
-    // Visibility observer to pause canvas rendering when off-screen (preserves 60-120 FPS on rest of site)
-    let isVisible = true;
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        updateCardTargetCache();
+      });
+      const cardEl = document.querySelector('.hero-visual');
+      if (cardEl) resizeObserver.observe(cardEl);
+      if (canvas.parentElement) resizeObserver.observe(canvas.parentElement);
+    }
+
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible && isVisible && running && !animId) {
+        prevFrameTime = performance.now();
+        animId = requestAnimationFrame(draw);
+      } else if (!isTabVisible && animId) {
+        cancelAnimationFrame(animId);
+        animId = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Visibility observer to pause canvas rendering when off-screen
     let observer: IntersectionObserver | null = null;
     try {
       observer = new IntersectionObserver(
@@ -1705,7 +1890,8 @@ export default function HeroGlobeExperience() {
           const visible = entry.isIntersecting;
           if (visible !== isVisible) {
             isVisible = visible;
-            if (isVisible && running && !animId) {
+            if (isVisible && isTabVisible && running && !animId) {
+              prevFrameTime = performance.now();
               animId = requestAnimationFrame(draw);
             } else if (!isVisible && animId) {
               cancelAnimationFrame(animId);
@@ -1724,12 +1910,13 @@ export default function HeroGlobeExperience() {
 
     return () => {
       running = false;
+      if (resizeTimer) clearTimeout(resizeTimer);
       if (animId) cancelAnimationFrame(animId);
       animId = 0;
       observer?.disconnect();
-      document.documentElement.classList.remove('intro-active');
-      document.body.classList.remove('intro-active');
-      window.removeEventListener('resize', setup);
+      resizeObserver?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseleave', handleMouseLeave);
       window.removeEventListener('scroll', handleWindowScroll);

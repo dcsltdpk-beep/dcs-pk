@@ -1,45 +1,13 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ShieldCheck, Terminal } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa6';
 import { getSettings, getServices, getCourses, getPortfolio, getPosts } from '@/lib/data';
 import { getCanonicalUrl } from '@/lib/seo';
 import HeroGlobeExperience from '@/components/HeroGlobeExperience';
+import LazyCyberServiceWheel from '@/components/LazyCyberServiceWheel';
 import { HomeWhoWeAre, HomeLowerSections } from '@/components/HomeSections';
-
-const CyberServiceWheel = dynamic(() => import('@/components/CyberServiceWheel'), {
-  ssr: false,
-  loading: () => (
-    <div
-      style={{
-        width: '100%',
-        minHeight: '600px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#040914',
-      }}
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-        <div
-          style={{
-            width: '40px',
-            height: '40px',
-            border: '3px solid rgba(249,172,67,0.2)',
-            borderTopColor: '#f9ac43',
-            borderRadius: '50%',
-            animation: 'spin 1s linear infinite',
-          }}
-        />
-        <span style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.9rem', letterSpacing: '0.05em' }}>
-          Loading Cyber Wheel...
-        </span>
-      </div>
-    </div>
-  ),
-});
 
 export const revalidate = 60; // ISR cache
 
@@ -271,7 +239,7 @@ export default async function HomePage() {
 
         {/* 3. Comprehensive Technology Services - Cyber Service Wheel Interactive Experience */}
         <div id="services">
-          <CyberServiceWheel services={wheelServices} />
+          <LazyCyberServiceWheel services={wheelServices} />
         </div>
 
         {/* 4 to 9: How We Deliver, Delivered Work, Academy, Why Us, Insights & FAQ, CTA */}
