@@ -211,6 +211,12 @@ export function HomeWhoWeAre({ settings = {} }: HomeWhoWeAreProps) {
             className="video"
             id="introVideo"
             onClick={() => setIsPlayingVideo(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setIsPlayingVideo(true);
+              }
+            }}
             role="button"
             tabIndex={0}
             aria-label="Play corporate video"

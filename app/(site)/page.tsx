@@ -132,6 +132,29 @@ export default async function HomePage() {
     tagline: String(s.tagline || ''),
   }));
 
+  // Sanitize homepage section props to avoid serializing full blog HTML & unused syllabus arrays in SSR HTML
+  const homeSettings = {
+    company_intro_video: String(settings.company_intro_video || ''),
+    whatsapp_number: String(settings.whatsapp_number || ''),
+  };
+
+  const homeCourses = courses.map((c: any) => ({
+    title: String(c.title || ''),
+    slug: String(c.slug || ''),
+    duration: String(c.duration || ''),
+    summary: String(c.summary || ''),
+    overview: String(c.overview || ''),
+    tag: String(c.tag || ''),
+  }));
+
+  const homePosts = posts.map((p: any) => ({
+    title: String(p.title || ''),
+    slug: String(p.slug || ''),
+    category: String(p.category || ''),
+    excerpt: String(p.excerpt || ''),
+    meta_description: String(p.meta_description || ''),
+  }));
+
   return (
     <>
       {/* Hero Section with Full Banner Intro Transitioning to Interactive Right-Card Globe */}
@@ -235,7 +258,7 @@ export default async function HomePage() {
       {/* Main Page Subsections (Smoothly revealed when intro transitions) */}
       <div className="site-subsections">
         {/* 2. Who We Are Showcase */}
-        <HomeWhoWeAre settings={settings} />
+        <HomeWhoWeAre settings={homeSettings} />
 
         {/* 3. Comprehensive Technology Services - Cyber Service Wheel Interactive Experience */}
         <div id="services">
@@ -244,10 +267,10 @@ export default async function HomePage() {
 
         {/* 4 to 9: How We Deliver, Delivered Work, Academy, Why Us, Insights & FAQ, CTA */}
         <HomeLowerSections
-          settings={settings}
-          courses={courses}
-          portfolio={portfolio}
-          posts={posts}
+          settings={homeSettings}
+          courses={homeCourses}
+          portfolio={[]}
+          posts={homePosts}
         />
       </div>
     </>

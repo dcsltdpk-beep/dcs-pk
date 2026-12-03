@@ -12,6 +12,7 @@ const cinzel = Cinzel({
   weight: ['400', '500', '600', '700', '800', '900'],
   variable: '--font-display-nf',
   display: 'swap',
+  preload: false,
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -31,7 +32,7 @@ const manrope = Manrope({
 const montserrat = Montserrat({
   subsets: ['latin'],
   weight: ['300', '400', '500', '600', '700', '800', '900'],
-  style: ['normal', 'italic'],
+  style: ['normal'],
   variable: '--font-montserrat-nf',
   display: 'swap',
 });
