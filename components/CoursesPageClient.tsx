@@ -947,7 +947,7 @@ export default function CoursesPageClient({
                 <path d="M19 8v6M22 11h-6" />
               </svg>
             </span>
-            <h4>Enroll</h4>
+            <h3>Enroll</h3>
             <p>Book your seat online or on WhatsApp and choose an online or offline batch.</p>
           </div>
 
@@ -958,7 +958,7 @@ export default function CoursesPageClient({
                 <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
               </svg>
             </span>
-            <h4>Learn</h4>
+            <h3>Learn</h3>
             <p>Live classes with practical lab sessions and weekly assignments.</p>
           </div>
 
@@ -969,7 +969,7 @@ export default function CoursesPageClient({
                 <path d="m14.7 6.3 3 3L7 20H4v-3zM16 5l3 3" />
               </svg>
             </span>
-            <h4>Build</h4>
+            <h3>Build</h3>
             <p>Create a capstone portfolio project with mentor reviews.</p>
           </div>
 
@@ -981,7 +981,7 @@ export default function CoursesPageClient({
                 <path d="M15.5 13 17 22l-5-3-5 3 1.5-9" />
               </svg>
             </span>
-            <h4>Get Certified</h4>
+            <h3>Get Certified</h3>
             <p>Earn a verified certificate and career guidance to land work.</p>
           </div>
         </div>

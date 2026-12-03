@@ -769,7 +769,7 @@ export default function TeamPageClient({
               <span className="step-ic">
                 <Lock size={24} />
               </span>
-              <h4>Confidentiality</h4>
+              <h3>Confidentiality</h3>
               <p>Strict NDAs and zero-leakage protocols on every engagement.</p>
             </div>
             <div className="step">
@@ -777,7 +777,7 @@ export default function TeamPageClient({
               <span className="step-ic">
                 <Code2 size={24} />
               </span>
-              <h4>Peer review</h4>
+              <h3>Peer review</h3>
               <p>Code, rules and pipelines are tested by multiple engineers.</p>
             </div>
             <div className="step">
@@ -785,7 +785,7 @@ export default function TeamPageClient({
               <span className="step-ic">
                 <GraduationCap size={24} />
               </span>
-              <h4>Always learning</h4>
+              <h3>Always learning</h3>
               <p>Continuous training through our own Skill Academy.</p>
             </div>
             <div className="step">
@@ -793,7 +793,7 @@ export default function TeamPageClient({
               <span className="step-ic">
                 <Users2 size={24} />
               </span>
-              <h4>One team</h4>
+              <h3>One team</h3>
               <p>Security, engineering and creative working side by side.</p>
             </div>
           </div>

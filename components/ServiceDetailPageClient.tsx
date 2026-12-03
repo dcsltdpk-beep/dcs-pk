@@ -715,7 +715,7 @@ export default function ServiceDetailPageClient({
                   <path d="m21 21-5-5" />
                 </svg>
               </span>
-              <h4>Discover</h4>
+              <h3>Discover</h3>
               <p>We audit your goals, systems and risks to define a clear technical scope.</p>
             </div>
             <div className="step reveal-s in">
@@ -726,7 +726,7 @@ export default function ServiceDetailPageClient({
                   <circle cx="11" cy="11" r="2" />
                 </svg>
               </span>
-              <h4>Design</h4>
+              <h3>Design</h3>
               <p>Architecture, UX and security blueprints approved before a single line of code.</p>
             </div>
             <div className="step reveal-s in">
@@ -736,7 +736,7 @@ export default function ServiceDetailPageClient({
                   <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" />
                 </svg>
               </span>
-              <h4>Build &amp; Secure</h4>
+              <h3>Build &amp; Secure</h3>
               <p>Agile engineering sprints with strict zero-trust practices and continuous testing.</p>
             </div>
             <div className="step reveal-s in">
@@ -746,7 +746,7 @@ export default function ServiceDetailPageClient({
                   <path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1zM12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
                 </svg>
               </span>
-              <h4>Launch &amp; Support</h4>
+              <h3>Launch &amp; Support</h3>
               <p>Secure deployment, SOC monitoring and ongoing operational engineering as you scale.</p>
             </div>
           </div>

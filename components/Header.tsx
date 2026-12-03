@@ -489,12 +489,11 @@ export default function Header({
         </Link>
 
         {/* Desktop Main Navigation */}
-        <ul className="dcs-nav" role="menubar">
+        <ul className="dcs-nav">
           {/* HOME */}
-          <li role="none">
+          <li>
             <Link
               href="/"
-              role="menuitem"
               className={`dcs-link ${isHome ? 'current' : ''}`}
               onMouseEnter={handleLinkMouseEnter}
               onFocus={(e) => movePill(e.currentTarget)}
@@ -504,7 +503,7 @@ export default function Header({
           </li>
 
           {/* SERVICES */}
-          <li role="none">
+          <li>
             <button
               type="button"
               className={`dcs-link ${isServices ? 'current' : ''}`}
@@ -528,7 +527,7 @@ export default function Header({
               <div className="dcs-panel dcs-cols-3">
                 {/* Col 1 */}
                 <div className="dcs-col">
-                  <h6>Cyber Defense &amp; Engineering</h6>
+                  <div className="dcs-col-title">Cyber Defense &amp; Engineering</div>
                   <Link
                     className="dcs-item"
                     href="/services/cybersecurity"
@@ -609,7 +608,7 @@ export default function Header({
 
                 {/* Col 2 */}
                 <div className="dcs-col">
-                  <h6>Automation &amp; Creative</h6>
+                  <div className="dcs-col-title">Automation &amp; Creative</div>
                   <Link
                     className="dcs-item"
                     href="/services/ai-automation"
@@ -698,7 +697,7 @@ export default function Header({
                 {/* Promo Card */}
                 <div className="dcs-promo">
                   <span className="lbl">✦ All-in-one solution</span>
-                  <h5>Business Startup Package</h5>
+                  <div className="dcs-promo-title">Business Startup Package</div>
                   <p>Everything needed to launch securely: brand, web, cloud &amp; compliance in 21 days.</p>
                   <div className="chips">
                     <span>Branding</span>
@@ -732,7 +731,7 @@ export default function Header({
           </li>
 
           {/* ACADEMY */}
-          <li role="none">
+          <li>
             <button
               type="button"
               className={`dcs-link ${isAcademy ? 'current' : ''}`}
@@ -756,20 +755,20 @@ export default function Header({
               <div className="dcs-panel dcs-cols-3">
                 {/* Col 1 */}
                 <div className="dcs-col">
-                  <h6>Specialized Engineering</h6>
+                  <div className="dcs-col-title">Specialized Engineering</div>
                   {col1Courses.map((c) => renderCourseNavItem(c))}
                 </div>
 
                 {/* Col 2 */}
                 <div className="dcs-col">
-                  <h6>Creative &amp; Foundations</h6>
+                  <div className="dcs-col-title">Creative &amp; Foundations</div>
                   {col2Courses.map((c) => renderCourseNavItem(c))}
                 </div>
 
                 {/* Promo Card */}
                 <div className="dcs-promo">
                   <span className="lbl">🎓 DCS Skill Academy</span>
-                  <h5>Learn &amp; Earn Guarantee</h5>
+                  <div className="dcs-promo-title">Learn &amp; Earn Guarantee</div>
                   <p>Hands-on corporate labs, certified professional mentors, verified diploma &amp; direct internship access.</p>
                   <div className="chips">
                     <span>Live Labs</span>
@@ -802,7 +801,7 @@ export default function Header({
           </li>
 
           {/* COMPANY */}
-          <li role="none">
+          <li>
             <button
               type="button"
               className={`dcs-link ${isCompany ? 'current' : ''}`}
@@ -883,7 +882,7 @@ export default function Header({
           </li>
 
           {/* INSIGHTS */}
-          <li role="none">
+          <li>
             <button
               type="button"
               className={`dcs-link ${isInsights ? 'current' : ''}`}
@@ -992,10 +991,9 @@ export default function Header({
           </li>
 
           {/* CONTACT */}
-          <li role="none">
+          <li>
             <Link
               href="/contact"
-              role="menuitem"
               className={`dcs-link ${isContact ? 'current' : ''}`}
               onMouseEnter={handleLinkMouseEnter}
               onFocus={(e) => movePill(e.currentTarget)}

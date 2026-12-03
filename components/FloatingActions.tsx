@@ -70,7 +70,7 @@ export default function FloatingActions({
   const encodedMsg = encodeURIComponent(whatsappMessage);
 
   return (
-    <>
+    <aside aria-label="Quick Contact and Actions">
       {/* Vertical Contact Us Tab - Middle of Left Edge */}
       <Link
         href="/contact"
@@ -108,6 +108,6 @@ export default function FloatingActions({
           <ChevronUp size={22} strokeWidth={2.5} />
         </button>
       </div>
-    </>
+    </aside>
   );
 }

@@ -812,7 +812,7 @@ export default function ContactPageClient({
           </div>
 
           {/* Right Column: Desk Sidebar */}
-          <aside className="desk">
+          <div className="desk">
             <div className="desk-card">
               <span className="eyebrow">Direct Communication Desk</span>
               <h2>Talk to us directly</h2>
@@ -955,7 +955,7 @@ export default function ContactPageClient({
                 Call Now
               </a>
             </div>
-          </aside>
+          </div>
         </div>
         </div>
       </section>

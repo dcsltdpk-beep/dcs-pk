@@ -520,14 +520,6 @@ export default function AboutPageClient({
         <div
           className="video-wide"
           onClick={() => setIsPlayingVideo(true)}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              setIsPlayingVideo(true);
-            }
-          }}
-          aria-label="Play Dream Cyber Security Corporate Video"
         >
           {isPlayingVideo ? (
             <iframe
@@ -545,13 +537,21 @@ export default function AboutPageClient({
                 alt="Dream Cyber Security corporate film"
                 loading="lazy"
               />
-              <button type="button" className="play" aria-label="Play Video">
+              <button
+                type="button"
+                className="play"
+                aria-label="Play Dream Cyber Security Corporate Video"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsPlayingVideo(true);
+                }}
+              >
                 <svg viewBox="0 0 24 24" fill="currentColor">
                   <path d="M7 4v16l13-8z" />
                 </svg>
               </button>
               <div className="vtxt">
-                <h3>Watch our story</h3>
+                <h2>Watch our story</h2>
                 <p>How Dream Cyber Security is building cyber resilience for businesses across the region.</p>
               </div>
             </>
@@ -692,7 +692,7 @@ export default function AboutPageClient({
                 <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" />
               </svg>
             </span>
-            <h4>Cyber Defense</h4>
+            <h3>Cyber Defense</h3>
             <p>Audits, pen-testing &amp; SOC monitoring</p>
           </div>
 
@@ -703,7 +703,7 @@ export default function AboutPageClient({
                 <path d="m8 9-4 3 4 3M16 9l4 3-4 3M13 6l-2 12" />
               </svg>
             </span>
-            <h4>Software Engineering</h4>
+            <h3>Software Engineering</h3>
             <p>Secure web, apps &amp; cloud</p>
           </div>
 
@@ -715,7 +715,7 @@ export default function AboutPageClient({
                 <path d="M12 8V4M9 13v1M15 13v1" />
               </svg>
             </span>
-            <h4>AI Automation</h4>
+            <h3>AI Automation</h3>
             <p>Agents &amp; autonomous workflows</p>
           </div>
 
@@ -727,7 +727,7 @@ export default function AboutPageClient({
                 <path d="M6 12v5c3 2 9 2 12 0v-5" />
               </svg>
             </span>
-            <h4>Skill Academy</h4>
+            <h3>Skill Academy</h3>
             <p>Training the next generation</p>
           </div>
         </div>

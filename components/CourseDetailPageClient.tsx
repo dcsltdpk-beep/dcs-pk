@@ -1653,10 +1653,10 @@ export default function CourseDetailPageClient({
                       <span className="wk">
                         Week<b>{mod.week}</b>
                       </span>
-                      <h4>
+                      <h3>
                         Module {idx + 1}: {mod.title}
                         <span>{mod.subtitle}</span>
-                      </h4>
+                      </h3>
                       <i>+</i>
                     </summary>
                     <ul>
@@ -1763,7 +1763,7 @@ export default function CourseDetailPageClient({
           {/* ===================================================================
             SIDEBAR (STICKY)
             =================================================================== */}
-          <aside className="side" id="enroll-sidebar">
+          <div className="side" id="enroll-sidebar">
             {/* Enroll card */}
             <div className="enroll">
               <span className="eyebrow">Next Batch</span>
@@ -1820,7 +1820,7 @@ export default function CourseDetailPageClient({
                 ))}
               </ul>
             </div>
-          </aside>
+          </div>
         </div>
       </section>
 

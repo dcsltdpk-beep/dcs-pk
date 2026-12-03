@@ -475,7 +475,7 @@ export function HomeLowerSections({
           <div className="proc">
             <ol className="steps">
               <li className="step rv">
-                <span className="n">01</span>
+                <span className="n" aria-hidden="true">01</span>
                 <span className="ic gold">
                   <svg
                     viewBox="0 0 24 24"
@@ -494,7 +494,7 @@ export function HomeLowerSections({
                 <p>We review your goals, systems and security risks, then agree a clear, measurable scope.</p>
               </li>
               <li className="step rv">
-                <span className="n">02</span>
+                <span className="n" aria-hidden="true">02</span>
                 <span className="ic gold">
                   <svg
                     viewBox="0 0 24 24"
@@ -511,7 +511,7 @@ export function HomeLowerSections({
                 <p>Zero-trust architecture, UX and security controls designed and approved first.</p>
               </li>
               <li className="step rv">
-                <span className="n">03</span>
+                <span className="n" aria-hidden="true">03</span>
                 <span className="ic gold">
                   <svg
                     viewBox="0 0 24 24"
@@ -529,7 +529,7 @@ export function HomeLowerSections({
                 <p>Agile sprints with peer review, vulnerability testing and secure coding.</p>
               </li>
               <li className="step rv">
-                <span className="n">04</span>
+                <span className="n" aria-hidden="true">04</span>
                 <span className="ic gold">
                   <svg
                     viewBox="0 0 24 24"
@@ -546,7 +546,7 @@ export function HomeLowerSections({
                 <p>Deployment, monitoring and support so you stay fast, stable and protected.</p>
               </li>
             </ol>
-            <aside className="pkg rv">
+            <div className="pkg rv" role="region" aria-label="Business Startup Package">
               <span className="lbl">✦ All-in-one solution</span>
               <h3>Business Startup Package</h3>
               <p>
@@ -568,7 +568,7 @@ export function HomeLowerSections({
                   <path d="M7 17 17 7M8 7h9v9" />
                 </svg>
               </Link>
-            </aside>
+            </div>
           </div>
         </div>
       </section>
