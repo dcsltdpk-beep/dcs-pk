@@ -812,6 +812,7 @@ export default function HeroGlobeExperience() {
     let prevFrameTime = startTime;
     let lastMobileDrawTime = 0;
     let running = true;
+    let initRafId = 0;
     let animId = 0;
     let rot = (-16 * Math.PI) / 180;
 
@@ -835,7 +836,9 @@ export default function HeroGlobeExperience() {
       cachedCanvasRight = heroRect.right;
       cachedCanvasBottom = heroRect.bottom;
 
-      const isMobile = W < 900;
+      const isMobile = (W || heroRect.width) < 900;
+      const wRef = W || heroRect.width || window.innerWidth;
+      const hRef = H || heroRect.height || window.innerHeight;
       const cardEl = document.querySelector('.hero-visual');
       if (cardEl) {
         const cRect = cardEl.getBoundingClientRect();
@@ -855,9 +858,9 @@ export default function HeroGlobeExperience() {
         }
       }
       cachedCardTarget = {
-        cx: isMobile ? W * 0.5 : W * 0.75,
-        cy: isMobile ? H * 0.82 : H * 0.90,
-        R: isMobile ? Math.max(W * 0.75, 360) : Math.max(W * 0.38, 560),
+        cx: isMobile ? wRef * 0.5 : wRef * 0.75,
+        cy: isMobile ? hRef * 0.82 : hRef * 0.90,
+        R: isMobile ? Math.max(wRef * 0.75, 360) : Math.max(wRef * 0.38, 560),
         valid: false,
       };
     };
@@ -907,6 +910,7 @@ export default function HeroGlobeExperience() {
 
     function setup() {
       if (!canvas) return;
+      // Batch DOM geometry reads BEFORE mutating canvas width/height to avoid forced synchronous reflow
       const heroParent = canvas.parentElement;
       const nextW = heroParent?.clientWidth || canvas.clientWidth || window.innerWidth;
       const nextH = heroParent?.clientHeight || canvas.clientHeight || window.innerHeight;
@@ -914,13 +918,13 @@ export default function HeroGlobeExperience() {
 
       W = nextW;
       H = nextH;
-      // Cap DPR sensibly to eliminate 4x mobile GPU fill-rate overload while keeping edges sharp
-      dpr = Math.min(window.devicePixelRatio || 1, isMob ? 1.35 : 1.5);
+      updateCardTargetCache();
+
+      // Render mobile at 0.8x backing scale to reduce full-hero canvas pixel fill-rate by ~36% while preserving sharpness
+      dpr = isMob ? 0.8 : Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.floor(W * dpr);
       canvas.height = Math.floor(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      updateCardTargetCache();
 
       if (!initialized) {
         initialized = true;
@@ -1059,7 +1063,7 @@ export default function HeroGlobeExperience() {
 
       if (lastWireIsMobile !== isMob) {
         lastWireIsMobile = isMob;
-        wireMesh = buildIndexedWireframeMesh(isMob ? 3.8 : 2.5, isMob ? 4.4 : 2.9);
+        wireMesh = buildIndexedWireframeMesh(isMob ? 4.6 : 2.5, isMob ? 5.4 : 2.9);
         const vLen = wireMesh.xb.length;
         wirePx = new Float32Array(vLen);
         wirePy = new Float32Array(vLen);
@@ -1223,22 +1227,46 @@ export default function HeroGlobeExperience() {
       }
     }
 
+    // Reusable per-frame scratch buffers and cached gradients (zero per-frame GC allocations)
+    const starBuckets: StarItem[][] = [[], [], []];
+    const cyanMesh: number[] = [];
+    const goldMesh: number[] = [];
+    const hotMesh: number[] = [];
+    const cyanArcMidPts: number[] = [];
+    const goldArcMidPts: number[] = [];
+    const cyanArcPaths: number[][] = [];
+    const goldArcPaths: number[][] = [];
+    const majorDotsX: number[] = [];
+    const majorDotsY: number[] = [];
+    const majorDotsR: number[] = [];
+    const minorDotsX: number[] = [];
+    const minorDotsY: number[] = [];
+    const minorDotsR: number[] = [];
+
+    let cachedBodyGrad: CanvasGradient | null = null;
+    let cachedBodyKey = '';
+    let cachedHazeGrad: CanvasGradient | null = null;
+    let cachedHazeKey = '';
+    let cachedGlowGrad: CanvasGradient | null = null;
+    let cachedGlowKey = '';
+
     function draw(now: number) {
       if (!running || !isVisible || !isTabVisible) {
         animId = 0;
         return;
       }
 
-      const t = Math.max(0, (now - startTime) / 1000);
-      const geom = computeGeometry(t);
       const isMob = W < 900;
 
-      // Adaptive mobile pacing: 60fps during intro/morph, smooth ~30fps once settled on mobile
-      if (isMob && geom.isSettled && now - lastMobileDrawTime < 32) {
+      // Smooth 30fps pacing on mobile across both intro and settled states prevents main-thread TBT stalls on 4x mobile CPUs
+      if (isMob && now - lastMobileDrawTime < 32) {
         animId = requestAnimationFrame(draw);
         return;
       }
       lastMobileDrawTime = now;
+
+      const t = Math.max(0, (now - startTime) / 1000);
+      const geom = computeGeometry(t);
 
       const dt = Math.min((now - prevFrameTime) / 1000, 0.05);
       prevFrameTime = now;
@@ -1269,15 +1297,21 @@ export default function HeroGlobeExperience() {
 
       const goldAmt = (px: number, py: number) => {
         if (s.wave <= 0) return 0;
-        const d = Math.hypot(px - L.c.x, py - L.c.y);
-        return clamp((s.wave - d) / 160);
+        const dx = px - L.c.x;
+        const dy = py - L.c.y;
+        const d2 = dx * dx + dy * dy;
+        const maxD = s.wave;
+        if (d2 >= maxD * maxD) return 0;
+        return clamp((s.wave - Math.sqrt(d2)) / 160);
       };
 
       const rimGold = goldAmt(geom.cx, geom.cy - geom.R);
       const rimC = mix(BLUE, GOLD, rimGold * 0.7);
 
       // 1. Twinkling Stars in background space (batched into 3 twinkle opacity buckets)
-      const starBuckets: StarItem[][] = [[], [], []];
+      starBuckets[0].length = 0;
+      starBuckets[1].length = 0;
+      starBuckets[2].length = 0;
       for (let i = 0; i < stars.length; i++) {
         const st = stars[i];
         const tw = 0.5 + 0.5 * Math.sin(t * 2 + st.p);
@@ -1290,31 +1324,39 @@ export default function HeroGlobeExperience() {
         if (list.length === 0) continue;
         ctx.fillStyle = `rgba(200,225,255,${bucketAlphas[bIdx].toFixed(3)})`;
         ctx.beginPath();
+        let hasArcStars = false;
         for (let i = 0; i < list.length; i++) {
           const st = list[i];
           const sx = st.nx * W + currentParallaxX * 0.2;
           const sy = st.ny * H - geom.lift + currentParallaxY * 0.2;
-          ctx.moveTo(sx + st.r, sy);
-          ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+          if (st.r <= 1.25) {
+            const d = st.r * 2;
+            ctx.fillRect(sx - st.r, sy - st.r, d, d);
+          } else {
+            hasArcStars = true;
+            ctx.moveTo(sx + st.r, sy);
+            ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+          }
         }
-        ctx.fill();
+        if (hasArcStars) ctx.fill();
       }
 
-      // 2. Soft Atmospheric Nebula Glow behind Earth
+      // 2. Soft Atmospheric Nebula Glow behind Earth (cached gradient when geometry/phase steady)
+      const qCx = Math.round(geom.cx);
+      const qCy = Math.round(geom.cy);
+      const qR = Math.round(geom.R);
       const glowR = Math.min(geom.R * 0.55, Math.max(W, H) * 0.48);
-      const glowGrad = ctx.createRadialGradient(
-        geom.cx,
-        geom.cy - geom.R,
-        0,
-        geom.cx,
-        geom.cy - geom.R,
-        glowR
-      );
-      glowGrad.addColorStop(0, rgba(rimC, 0.30 * s.rise));
-      glowGrad.addColorStop(0.35, rgba(rimC, 0.13 * s.rise));
-      glowGrad.addColorStop(0.7, rgba(rimC, 0.03 * s.rise));
-      glowGrad.addColorStop(1, rgba(rimC, 0));
-      ctx.fillStyle = glowGrad;
+      const glowKey = `${qCx}:${qCy}:${qR}:${Math.round(rimGold * 20)}:${Math.round(s.rise * 20)}`;
+      if (!cachedGlowGrad || cachedGlowKey !== glowKey) {
+        cachedGlowKey = glowKey;
+        const g = ctx.createRadialGradient(geom.cx, geom.cy - geom.R, 0, geom.cx, geom.cy - geom.R, glowR);
+        g.addColorStop(0, rgba(rimC, 0.30 * s.rise));
+        g.addColorStop(0.35, rgba(rimC, 0.13 * s.rise));
+        g.addColorStop(0.7, rgba(rimC, 0.03 * s.rise));
+        g.addColorStop(1, rgba(rimC, 0));
+        cachedGlowGrad = g;
+      }
+      ctx.fillStyle = cachedGlowGrad;
       ctx.beginPath();
       ctx.arc(geom.cx, geom.cy - geom.R, Math.max(0, glowR), 0, Math.PI * 2);
       ctx.fill();
@@ -1332,20 +1374,25 @@ export default function HeroGlobeExperience() {
         }
       }
 
-      // 4. Earth Sphere Body (Deep midnight blue radial base)
-      const body = ctx.createRadialGradient(
-        geom.cx,
-        geom.cy - geom.R * 0.88,
-        Math.max(0, geom.R * 0.05),
-        geom.cx,
-        geom.cy,
-        Math.max(0, geom.R)
-      );
-      body.addColorStop(0, '#0d2866');
-      body.addColorStop(0.45, '#06163b');
-      body.addColorStop(0.85, '#030a1e');
-      body.addColorStop(1, '#020617');
-      ctx.fillStyle = body;
+      // 4. Earth Sphere Body (Deep midnight blue radial base, cached once geometry settles)
+      const geomKey = `${qCx}:${qCy}:${qR}`;
+      if (!cachedBodyGrad || cachedBodyKey !== geomKey) {
+        cachedBodyKey = geomKey;
+        const b = ctx.createRadialGradient(
+          geom.cx,
+          geom.cy - geom.R * 0.88,
+          Math.max(0, geom.R * 0.05),
+          geom.cx,
+          geom.cy,
+          Math.max(0, geom.R)
+        );
+        b.addColorStop(0, '#0d2866');
+        b.addColorStop(0.45, '#06163b');
+        b.addColorStop(0.85, '#030a1e');
+        b.addColorStop(1, '#020617');
+        cachedBodyGrad = b;
+      }
+      ctx.fillStyle = cachedBodyGrad;
       ctx.beginPath();
       ctx.arc(geom.cx, geom.cy, Math.max(0, geom.R), 0, Math.PI * 2);
       ctx.fill();
@@ -1359,18 +1406,23 @@ export default function HeroGlobeExperience() {
       ctx.clip();
 
       // Upper atmosphere haze wash inside top limb
-      const apexHaze = ctx.createRadialGradient(
-        geom.cx,
-        geom.cy - geom.R,
-        0,
-        geom.cx,
-        geom.cy - geom.R,
-        Math.max(0, geom.R * 0.65)
-      );
-      apexHaze.addColorStop(0, rgba([100, 200, 255], 0.20 * s.rise));
-      apexHaze.addColorStop(0.5, rgba([50, 140, 240], 0.07 * s.rise));
-      apexHaze.addColorStop(1, 'rgba(0, 10, 30, 0)');
-      ctx.fillStyle = apexHaze;
+      const hazeKey = `${geomKey}:${Math.round(s.rise * 20)}`;
+      if (!cachedHazeGrad || cachedHazeKey !== hazeKey) {
+        cachedHazeKey = hazeKey;
+        const h = ctx.createRadialGradient(
+          geom.cx,
+          geom.cy - geom.R,
+          0,
+          geom.cx,
+          geom.cy - geom.R,
+          Math.max(0, geom.R * 0.65)
+        );
+        h.addColorStop(0, rgba([100, 200, 255], 0.20 * s.rise));
+        h.addColorStop(0.5, rgba([50, 140, 240], 0.07 * s.rise));
+        h.addColorStop(1, 'rgba(0, 10, 30, 0)');
+        cachedHazeGrad = h;
+      }
+      ctx.fillStyle = cachedHazeGrad;
       ctx.beginPath();
       ctx.arc(geom.cx, geom.cy, Math.max(0, geom.R), 0, Math.PI * 2);
       ctx.fill();
@@ -1439,8 +1491,10 @@ export default function HeroGlobeExperience() {
       ctx.lineWidth = 0.45;
       ctx.stroke();
 
-      // --- 5B0 & 5B. CONTINENT FILL & LUMINOUS OUTLINES (single projection pass!) ---
+      // --- 5B0 & 5B. CONTINENT FILL & LUMINOUS OUTLINES (single projection + single fill pass!) ---
       ctx.fillStyle = rgba(MAP_ELECTRIC, 0.08 * s.rise);
+      ctx.beginPath();
+      let hasFilledContinent = false;
       for (let pIdx = 0; pIdx < polyCaches.length; pIdx++) {
         const c = polyCaches[pIdx];
         projectCached(c, cosRot, sinRot, geom.cx, geom.cy, geom.R, currentParallaxX, currentParallaxY);
@@ -1452,14 +1506,16 @@ export default function HeroGlobeExperience() {
           }
         }
         if (allFront) {
-          ctx.beginPath();
+          hasFilledContinent = true;
           for (let i = 0; i < c.px.length; i++) {
             if (i === 0) ctx.moveTo(c.px[i], c.py[i]);
             else ctx.lineTo(c.px[i], c.py[i]);
           }
           ctx.closePath();
-          ctx.fill();
         }
+      }
+      if (hasFilledContinent) {
+        ctx.fill();
       }
 
       // Batched continent outlines with dual-stroke glow (replaces expensive shadowBlur!)
@@ -1544,10 +1600,10 @@ export default function HeroGlobeExperience() {
         ctx.stroke();
       }
 
-      // --- 5C. Extensive Polygonal Mesh Topology (batched by color/hover buckets) ---
-      const cyanMesh: number[] = [];
-      const goldMesh: number[] = [];
-      const hotMesh: number[] = [];
+      // --- 5C. Extensive Polygonal Mesh Topology (reusable scratch buffers) ---
+      cyanMesh.length = 0;
+      goldMesh.length = 0;
+      hotMesh.length = 0;
       for (let i = 0; i < meshEdges.length; i++) {
         const edge = meshEdges[i];
         const a = edge.from;
@@ -1598,8 +1654,15 @@ export default function HeroGlobeExperience() {
         ctx.stroke();
       }
 
-      // --- 5D. Network Nodes: Offscreen Sprite Blits (0 radial gradient allocations, 0 shadowBlur!) ---
+      // --- 5D. Network Nodes: Sprite Blits + Batched Center Dot Fill ---
       const baseAlpha = ctx.globalAlpha;
+      majorDotsX.length = 0;
+      majorDotsY.length = 0;
+      majorDotsR.length = 0;
+      minorDotsX.length = 0;
+      minorDotsY.length = 0;
+      minorDotsR.length = 0;
+
       for (let i = 0; i < nCount; i++) {
         if (nodePz[i] <= 0.02) continue;
         const nodeFade = nodeFadeArr[i] * s.rise;
@@ -1623,11 +1686,9 @@ export default function HeroGlobeExperience() {
             ctx.globalAlpha = baseAlpha * nodeFade * g;
             ctx.drawImage(goldSprite, px - lightRadius, py - lightRadius, lightRadius * 2, lightRadius * 2);
           }
-          ctx.globalAlpha = baseAlpha;
-          ctx.fillStyle = rgba([255, 255, 255], nodeFade);
-          ctx.beginPath();
-          ctx.arc(px, py, sz * 0.65, 0, Math.PI * 2);
-          ctx.fill();
+          majorDotsX.push(px);
+          majorDotsY.push(py);
+          majorDotsR.push(sz * 0.65);
         } else {
           const sz = (node.size + prox * 1.0) * tPulse;
           const lightRadius = sz * 3.2;
@@ -1639,24 +1700,42 @@ export default function HeroGlobeExperience() {
             ctx.globalAlpha = baseAlpha * nodeFade * g * 0.85;
             ctx.drawImage(goldSprite, px - lightRadius, py - lightRadius, lightRadius * 2, lightRadius * 2);
           }
-          ctx.globalAlpha = baseAlpha;
-          ctx.fillStyle = rgba([255, 255, 255], 0.98 * nodeFade);
-          ctx.beginPath();
-          ctx.arc(px, py, sz * 0.55, 0, Math.PI * 2);
-          ctx.fill();
+          minorDotsX.push(px);
+          minorDotsY.push(py);
+          minorDotsR.push(sz * 0.55);
         }
       }
       ctx.globalAlpha = baseAlpha;
+      if (majorDotsX.length > 0) {
+        ctx.fillStyle = rgba([255, 255, 255], s.rise);
+        ctx.beginPath();
+        for (let i = 0; i < majorDotsX.length; i++) {
+          const r = majorDotsR[i];
+          ctx.moveTo(majorDotsX[i] + r, majorDotsY[i]);
+          ctx.arc(majorDotsX[i], majorDotsY[i], r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+      if (minorDotsX.length > 0) {
+        ctx.fillStyle = rgba([255, 255, 255], 0.94 * s.rise);
+        ctx.beginPath();
+        for (let i = 0; i < minorDotsX.length; i++) {
+          const r = minorDotsR[i];
+          ctx.moveTo(minorDotsX[i] + r, minorDotsY[i]);
+          ctx.arc(minorDotsX[i], minorDotsY[i], r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
 
       ctx.restore(); // End clipping inside Earth body
 
       // -------------------------------------------------------------
       // 6. LONG 3D NETWORK LINES WITH LOW ARC HEIGHT & MOVING DOTS
       // -------------------------------------------------------------
-      const cyanArcMidPts: number[] = [];
-      const goldArcMidPts: number[] = [];
-      const cyanArcPaths: number[][] = [];
-      const goldArcPaths: number[][] = [];
+      cyanArcMidPts.length = 0;
+      goldArcMidPts.length = 0;
+      cyanArcPaths.length = 0;
+      goldArcPaths.length = 0;
 
       for (let aIdx = 0; aIdx < arcCaches.length; aIdx++) {
         const arc = airArcs[aIdx];
@@ -1739,7 +1818,15 @@ export default function HeroGlobeExperience() {
       }
 
       const pulseStep = 0.015 * (dt * 60);
-      pulses = pulses.filter((p) => (p.u += pulseStep) < 1);
+      let writeIdx = 0;
+      for (let i = 0; i < pulses.length; i++) {
+        const p = pulses[i];
+        p.u += pulseStep;
+        if (p.u < 1) {
+          pulses[writeIdx++] = p;
+        }
+      }
+      pulses.length = writeIdx;
       for (let i = 0; i < pulses.length; i++) {
         const pulse = pulses[i];
         const arc = airArcs[pulse.arcIdx];
@@ -1852,7 +1939,6 @@ export default function HeroGlobeExperience() {
       }
     }
 
-    setup();
     let resizeTimer: NodeJS.Timeout | null = null;
     const handleResize = () => {
       if (resizeTimer) clearTimeout(resizeTimer);
@@ -1860,10 +1946,15 @@ export default function HeroGlobeExperience() {
     };
     window.addEventListener('resize', handleResize, { passive: true });
 
+    let cacheRafId = 0;
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
-        updateCardTargetCache();
+        if (cacheRafId) return;
+        cacheRafId = requestAnimationFrame(() => {
+          cacheRafId = 0;
+          updateCardTargetCache();
+        });
       });
       const cardEl = document.querySelector('.hero-visual');
       if (cardEl) resizeObserver.observe(cardEl);
@@ -1872,7 +1963,7 @@ export default function HeroGlobeExperience() {
 
     const handleVisibilityChange = () => {
       isTabVisible = !document.hidden;
-      if (isTabVisible && isVisible && running && !animId) {
+      if (isTabVisible && isVisible && running && !animId && !initRafId) {
         prevFrameTime = performance.now();
         animId = requestAnimationFrame(draw);
       } else if (!isTabVisible && animId) {
@@ -1890,7 +1981,7 @@ export default function HeroGlobeExperience() {
           const visible = entry.isIntersecting;
           if (visible !== isVisible) {
             isVisible = visible;
-            if (isVisible && isTabVisible && running && !animId) {
+            if (isVisible && isTabVisible && running && !animId && !initRafId) {
               prevFrameTime = performance.now();
               animId = requestAnimationFrame(draw);
             } else if (!isVisible && animId) {
@@ -1906,10 +1997,23 @@ export default function HeroGlobeExperience() {
       isVisible = true;
     }
 
-    animId = requestAnimationFrame(draw);
+    // Split initial setup and first canvas draw across rAF frames to avoid blocking hydration frame
+    initRafId = requestAnimationFrame(() => {
+      initRafId = 0;
+      if (!running) return;
+      setup();
+      animId = requestAnimationFrame(() => {
+        animId = 0;
+        if (!running) return;
+        prevFrameTime = performance.now();
+        animId = requestAnimationFrame(draw);
+      });
+    });
 
     return () => {
       running = false;
+      if (initRafId) cancelAnimationFrame(initRafId);
+      if (cacheRafId) cancelAnimationFrame(cacheRafId);
       if (resizeTimer) clearTimeout(resizeTimer);
       if (animId) cancelAnimationFrame(animId);
       animId = 0;
@@ -1935,6 +2039,7 @@ export default function HeroGlobeExperience() {
         pointerEvents: 'none',
         zIndex: 1,
         overflow: 'hidden',
+        contain: 'strict',
       }}
       aria-hidden="true"
     >
@@ -1944,6 +2049,8 @@ export default function HeroGlobeExperience() {
           width: '100%',
           height: '100%',
           display: 'block',
+          willChange: 'transform',
+          transform: 'translateZ(0)',
         }}
       />
 

@@ -1,9 +1,9 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
-import Script from 'next/script';
 import { Cinzel, JetBrains_Mono, Manrope, Montserrat } from 'next/font/google';
 import TopProgressBar from '@/components/TopProgressBar';
+import DeferredAnalytics from '@/components/DeferredAnalytics';
 import { getSettings } from '@/lib/data';
 import { SITE_URL, getCanonicalUrl } from '@/lib/seo';
 
@@ -178,42 +178,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </Suspense>
         {children}
 
-        {/* Google Tag Manager (GTM) - deferred until page load */}
-        {gtmId && (
-          <>
-            <Script
-              id="gtm-script"
-              src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`}
-              strategy="lazyOnload"
-            />
-            <Script id="gtm-init" strategy="lazyOnload">
-              {`
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){dataLayer.push(arguments);}
-                gtag('js', new Date());
-              `}
-            </Script>
-          </>
-        )}
-
-        {/* Google Analytics 4 (GA4) - deferred until page load */}
-        {ga4Id && (
-          <>
-            <Script
-              id="ga4-script"
-              src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`}
-              strategy="lazyOnload"
-            />
-            <Script id="ga4-init" strategy="lazyOnload">
-              {`
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){dataLayer.push(arguments);}
-                gtag('js', new Date());
-                gtag('config', '${ga4Id}');
-              `}
-            </Script>
-          </>
-        )}
+        {/* Analytics deferred until first interaction or post-TTI idle window */}
+        <DeferredAnalytics gtmId={gtmId} ga4Id={ga4Id} />
       </body>
     </html>
   );

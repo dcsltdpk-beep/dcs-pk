@@ -46,20 +46,59 @@ export default function WebsiteScrollAnimations() {
 
       if (allSections.length <= 1) return () => { };
 
-      // Calculate sticky positioning per section (batched reads before writes to prevent layout thrashing)
+      let stickyApplied = false;
+      let resizeObserver: ResizeObserver | null = null;
+      let stickyRafId: number | null = null;
+
+      // Batch all reads before writes; skip redundant DOM mutations on mobile/tablet (<=992px uses natural flow)
       const updateStickyTops = () => {
         const isMobileOrTablet = window.innerWidth <= 992;
-        const vh = window.innerHeight;
 
+        if (isMobileOrTablet) {
+          if (!stickyApplied) return;
+          stickyApplied = false;
+          allSections.forEach((sec) => {
+            sec.style.position = '';
+            sec.style.top = '';
+            sec.style.transform = '';
+            sec.style.opacity = '';
+            sec.style.visibility = '';
+            sec.style.filter = '';
+            sec.style.pointerEvents = '';
+            sec.style.zIndex = '';
+            sec.classList.remove('layered-scroll-section', 'layered-covering-section');
+          });
+          const footer = document.querySelector<HTMLElement>('footer.site-footer');
+          if (footer) {
+            footer.style.position = '';
+            footer.style.top = '';
+            footer.style.zIndex = '';
+            footer.classList.remove('layered-covering-section');
+          }
+          return;
+        }
+
+        const vh = window.innerHeight;
         const heroes = main.querySelectorAll<HTMLElement>(
           'section.hero-section, section.dcs-section-hero, section.dcs-hero-section'
         );
-        const sectionHeights = isMobileOrTablet
-          ? null
-          : allSections.map((sec) =>
-              sec.classList.contains('cyber-wheel-track') ? 0 : sec.offsetHeight
-            );
+        const sectionHeights = allSections.map((sec) =>
+          sec.classList.contains('cyber-wheel-track') ? 0 : sec.offsetHeight
+        );
         const footer = document.querySelector<HTMLElement>('footer.site-footer');
+
+        if (!stickyApplied) {
+          stickyApplied = true;
+          allSections.forEach((sec, idx) => {
+            sec.classList.add('layered-scroll-section');
+            const z = 10 + idx * 5;
+            sec.style.setProperty('--layer-index', String(z));
+            sec.style.zIndex = String(z);
+            if (idx > 0) {
+              sec.classList.add('layered-covering-section');
+            }
+          });
+        }
 
         // Hero sections across all pages are strictly relative in normal document flow so they remain 100% visible on load
         heroes.forEach((hero) => {
@@ -69,29 +108,13 @@ export default function WebsiteScrollAnimations() {
         });
 
         allSections.forEach((sec, idx) => {
-          if (isMobileOrTablet) {
-            sec.style.position = 'relative';
-            sec.style.top = 'auto';
-            sec.style.transform = '';
-            sec.style.opacity = '1';
-            sec.style.visibility = 'visible';
-            sec.style.filter = '';
-            sec.style.pointerEvents = 'auto';
-          } else if (sec.classList.contains('cyber-wheel-track')) {
-            // Pinned wheel tracks manage their own internal sticky viewport
+          if (sec.classList.contains('cyber-wheel-track')) {
             sec.style.position = 'relative';
             sec.style.top = 'auto';
           } else {
             sec.style.position = 'sticky';
-            // Dynamically calculate sticky top:
-            // If the section is taller than the viewport, pin it so the entire section (including
-            // all bottom cards and buttons) scrolls fully into view before locking (top = vh - secH).
-            const secH = sectionHeights![idx];
-            if (secH > vh) {
-              sec.style.top = `${vh - secH}px`;
-            } else {
-              sec.style.top = '0px';
-            }
+            const secH = sectionHeights[idx];
+            sec.style.top = secH > vh ? `${vh - secH}px` : '0px';
           }
         });
 
@@ -104,21 +127,6 @@ export default function WebsiteScrollAnimations() {
         }
       };
 
-      // Assign stacking context and base layer styling
-      allSections.forEach((sec, idx) => {
-        sec.classList.add('layered-scroll-section');
-        const z = 10 + idx * 5;
-        sec.style.setProperty('--layer-index', String(z));
-        sec.style.zIndex = String(z);
-
-        if (idx > 0) {
-          sec.classList.add('layered-covering-section');
-        }
-      });
-
-      updateStickyTops();
-
-      let stickyRafId: number | null = null;
       const scheduleStickyUpdate = () => {
         if (stickyRafId !== null) return;
         stickyRafId = requestAnimationFrame(() => {
@@ -127,12 +135,12 @@ export default function WebsiteScrollAnimations() {
         });
       };
 
+      scheduleStickyUpdate();
+
       window.addEventListener('resize', scheduleStickyUpdate, { passive: true });
 
-      // ResizeObserver to dynamically update sticky tops when content size changes
-      // (e.g. accordion modules/FAQs open/close, lazy images, web fonts)
-      let resizeObserver: ResizeObserver | null = null;
-      if (typeof ResizeObserver !== 'undefined') {
+      // ResizeObserver only needed on desktop viewports where sticky top offsets depend on section heights
+      if (typeof ResizeObserver !== 'undefined' && window.innerWidth > 992) {
         resizeObserver = new ResizeObserver(scheduleStickyUpdate);
         allSections.forEach((sec) => {
           resizeObserver?.observe(sec);
@@ -141,15 +149,15 @@ export default function WebsiteScrollAnimations() {
 
       // Event listener for <details> toggle events (modules and FAQs) across the page
       const onToggle = () => {
-        scheduleStickyUpdate();
+        if (window.innerWidth > 992) scheduleStickyUpdate();
       };
       main.addEventListener('toggle', onToggle, true);
 
-      // Secondary check after web fonts and late images settle
-      const settleTimer = setTimeout(scheduleStickyUpdate, 600);
+      // Secondary check on desktop after web fonts and late images settle
+      const settleTimer = window.innerWidth > 992 ? setTimeout(scheduleStickyUpdate, 600) : null;
 
       return () => {
-        clearTimeout(settleTimer);
+        if (settleTimer !== null) clearTimeout(settleTimer);
         if (stickyRafId !== null) cancelAnimationFrame(stickyRafId);
         window.removeEventListener('resize', scheduleStickyUpdate);
         main.removeEventListener('toggle', onToggle, true);

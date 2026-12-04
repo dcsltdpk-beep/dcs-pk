@@ -111,15 +111,12 @@ export default function Header({
     setPillStyle((prev) => ({ ...prev, opacity: 0 }));
   }, [pathname]);
 
-  // Scroll shrink & progress line (cached maxScroll + rAF-throttled)
+  // Scroll shrink & progress line (cached maxScroll via ResizeObserver contentRect + rAF-throttled)
   useEffect(() => {
-    let maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
+    let maxScroll = 0;
     let scrolledState = false;
+    let lastProgressStr = '';
     let rafId: number | null = null;
-
-    const updateMaxScroll = () => {
-      maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
-    };
 
     const applyScroll = () => {
       rafId = null;
@@ -129,13 +126,20 @@ export default function Header({
         scrolledState = nextScrolled;
         setScrolled(nextScrolled);
       }
+      if (y === 0 && lastProgressStr === '') return;
+      if (maxScroll === 0) {
+        maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
+      }
       const progress = maxScroll > 0 ? Math.min(Math.max(y / maxScroll, 0), 1) : 0;
       const progressStr = progress.toFixed(3);
-      if (barRef.current) {
-        barRef.current.style.setProperty('--p', progressStr);
-      }
-      if (headerRef.current) {
-        headerRef.current.style.setProperty('--p', progressStr);
+      if (progressStr !== lastProgressStr) {
+        lastProgressStr = progressStr;
+        if (barRef.current) {
+          barRef.current.style.setProperty('--p', progressStr);
+        }
+        if (headerRef.current) {
+          headerRef.current.style.setProperty('--p', progressStr);
+        }
       }
     };
 
@@ -146,19 +150,24 @@ export default function Header({
     };
 
     const onResize = () => {
-      updateMaxScroll();
+      maxScroll = 0;
       onScroll();
     };
 
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(onResize);
+      ro = new ResizeObserver((entries) => {
+        const h = entries[0]?.contentRect?.height;
+        if (typeof h === 'number' && h > 0) {
+          maxScroll = Math.max(h - window.innerHeight, 0);
+        }
+        onScroll();
+      });
       ro.observe(document.documentElement);
     }
 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
-    applyScroll();
 
     return () => {
       window.removeEventListener('scroll', onScroll);
@@ -195,21 +204,6 @@ export default function Header({
     };
   }, []);
 
-  // Measure header height for dynamic positioning of fixed mobile drawer
-  useEffect(() => {
-    const updateHeaderHeight = () => {
-      if (headerRef.current) {
-        const h = headerRef.current.offsetHeight;
-        if (h > 0) {
-          document.documentElement.style.setProperty('--dcs-header-h', `${h}px`);
-        }
-      }
-    };
-    updateHeaderHeight();
-    window.addEventListener('resize', updateHeaderHeight, { passive: true });
-    return () => window.removeEventListener('resize', updateHeaderHeight);
-  }, []);
-
   // Prevent background scrolling and lock viewport when mobile drawer is open
   useEffect(() => {
     if (mobileOpen) {
@@ -218,13 +212,15 @@ export default function Header({
       document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
 
-      // Keep header height property updated
-      if (headerRef.current) {
-        const h = headerRef.current.offsetHeight;
-        if (h > 0) {
-          document.documentElement.style.setProperty('--dcs-header-h', `${h}px`);
+      const syncDrawerHeaderHeight = () => {
+        if (headerRef.current) {
+          const h = Math.round(headerRef.current.getBoundingClientRect().height);
+          if (h > 0) {
+            document.documentElement.style.setProperty('--dcs-header-h', `${h}px`);
+          }
         }
-      }
+      };
+      syncDrawerHeaderHeight();
 
       // Prevent background touch scrolling on iOS & mobile Chrome
       const handleTouchMove = (e: TouchEvent) => {
@@ -238,6 +234,8 @@ export default function Header({
       const handleResize = () => {
         if (window.innerWidth > 1080) {
           setMobileOpen(false);
+        } else {
+          syncDrawerHeaderHeight();
         }
       };
 
